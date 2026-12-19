@@ -1,6 +1,6 @@
 # 简传 Simply Send
 
-3.1.3 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「简传-3.1.3-使用说明.md」。
+3.2.0 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「简传-3.2.0-使用说明.md」。
 
 ## Windows 构建
 
@@ -16,10 +16,10 @@
 
 ## 语言与图标
 
-- 包名、协议中的 nearbox 标记、密钥别名和本地存储键保留旧值以便原地升级。对外分发时将 build/NearBox.apk 复制为 SimplySend-3.1.3.apk。
+- 包名、协议中的 nearbox 标记、密钥别名和本地存储键保留旧值以便原地升级。对外分发时将 build/NearBox.apk 复制为 SimplySend-3.2.0.apk。
 - Android 使用 values 和 values-zh 中的字符串资源。Lang.java 在 Android 13 及以上调用系统应用语言功能，在旧版 Android 通过本机偏好切换。系统语言为中文时默认使用简体中文，其他语言默认使用英文。
 - language.js 管理网页界面语言和服务端提示翻译。language.css 提供宽窄屏样式。浏览器设置与 Android 端互相独立。更新网页后重新生成设备中心。
-- celadon.png 为已选青瓷绿原图。Android 和浏览器各有一份，launcher.xml 提供图标遮罩安全边距，arrows.xml 用于单色图标。
+- brand/celadon.png 保存青瓷绿原图。可运行 java test/PackIcon.java 生成 Android 512 px 和网页 192 px PNG，launcher.xml 提供图标遮罩安全边距，arrows.xml 用于单色图标。
 
 ## 主要文件
 
@@ -53,6 +53,7 @@ node ../test/v21.cjs
 node ../test/v22.cjs
 node ../test/v30.cjs
 node ../test/v31.cjs
+node ../test/startup.cjs
 node ../test/v311.cjs
 javac -encoding UTF-8 -cp ".;../libs/*" -d . ../test/RecoveryTest.java
 java -cp ".;../libs/*" lan.nearbox.RecoveryTest
@@ -64,4 +65,10 @@ java -cp ".;../libs/*" NameTest
 测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java、PanelTest.java 和 LanguageTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。PhonePreview.java 另需 nativeruntime-dist-compat 1.0.16 用于 Android 控件绘制。测试框架和编译工具均未打包。
 
 
-JDK 17 下运行文件描述符测试时，为测试用 JVM 添加 --add-opens=java.base/java.io=ALL-UNNAMED。PanelTest.java 还需要与 PhonePreview.java 相同的原生绘制依赖。执行这两组测试生成截图后，在截图目录运行 node ../NearBox/test/preview313.cjs 简传-3.1.3-安卓界面预览.html 生成离线预览。
+JDK 17 下运行文件描述符测试时，为测试用 JVM 添加 --add-opens=java.base/java.io=ALL-UNNAMED。PanelTest.java 还需要与 PhonePreview.java 相同的原生绘制依赖。运行 test/startup.cjs 时将 PREVIEW 设为 1，生成 center320-light.png、center320-dark.png 与 center320-en.png 三个设备中心示例。将它们放在 Android 截图目录的同级 tests 目录中，在 Android 截图目录运行 node ../NearBox/test/preview320.cjs 简传-3.2.0-双端界面预览.html 即可导出离线预览。
+    
+## 共享准备和联动
+
+LanService 在展示数字地址前调用 ShareServer.checkHome 读取完整首页，HTTPS 自检使用本设备证书。LocalName 等待本项目 JmDNS 实现进入已发布状态，超过 9 秒优先显示数字地址，并保留后续恢复。进度随阶段更新，手机自检独立于电脑版回执。
+
+用户打开设备中心后，hub.js 仅对已列出的地址发起 /presence 检测。地址身份一致时，设备中心把服务端的一次性随机值发回 /presence/confirm。回执与本次共享、请求地址、浏览器来源及来源 IP 对应，不能用于文件访问。设备中心页面隐藏或关闭时暂停检测。静态脚本、样式、图标使用内容标识缓存，其他响应默认 no-store。

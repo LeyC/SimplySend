@@ -18,6 +18,13 @@ import javax.security.auth.x500.X500Principal;
 final class LocalTls {
     final SSLContext context;
     final String fingerprint;
+    private final SSLSocketFactory client;
+    SSLSocket checkSocket(java.net.Socket socket,String host,int port)throws IOException{
+        SSLSocket check=(SSLSocket)client.createSocket(socket,host,port,true);
+        SSLParameters params=check.getSSLParameters();
+        params.setEndpointIdentificationAlgorithm("HTTPS");check.setSSLParameters(params);
+        return check;
+    }
     private static byte[] concat(byte[]... parts)throws IOException{
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         for(byte[] p:parts)out.write(p);return out.toByteArray();
@@ -74,5 +81,12 @@ final class LocalTls {
         store.setKeyEntry("nearbox",key,pin,new java.security.cert.Certificate[]{leaf});
         KeyManagerFactory factory=KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());factory.init(store,pin);
         context=SSLContext.getInstance("TLS");context.init(factory.getKeyManagers(),null,new SecureRandom());
+        // A separate trust store for this device's local startup check only.
+        KeyStore roots=KeyStore.getInstance(KeyStore.getDefaultType());roots.load(null,null);
+        roots.setCertificateEntry("device",leaf);
+        TrustManagerFactory trust=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+        trust.init(roots);
+        SSLContext check=SSLContext.getInstance("TLS");check.init(null,trust.getTrustManagers(),null);
+        client=check.getSocketFactory();
     }
 }

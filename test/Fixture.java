@@ -58,7 +58,7 @@ public class Fixture implements ShareServer.Storage {
         try(ShareServer s=new ShareServer(ip,8,backend,assets,8787,tls==null?null:tls.context,new ShareServer.State())){
             s.deviceName="Android";s.readOnly=Boolean.getBoolean("nearbox.readonly");
             s.alias="jc.local:"+s.port();
-            s.start();System.out.println(s.scheme+s.host+" "+s.code+" "+store.root.toAbsolutePath().normalize());
+            s.start();s.checkHome(tls);System.out.println(s.scheme+s.host+" "+s.code+" "+store.root.toAbsolutePath().normalize());
             System.in.read();
         }
     }

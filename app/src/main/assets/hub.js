@@ -51,25 +51,64 @@ function editDevice(i=-1){
  if(i>=0)actions.append(button(uiText('移除入口'),()=>{if(confirm(uiText('仅移除此入口？'))){list.splice(i,1);saveDevices(list);deviceCenter();}},'danger'));
  panel(i<0?uiText('添加设备'):uiText('编辑设备'),fields,actions);
 }
-async function probeDevice(url){
- if(!url)return null;
- const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),4000);
+let stopCenter=()=>{};
+async function centerRequest(url,signal,ticket){
+ const ctrl=new AbortController(),abort=()=>ctrl.abort();
+ if(signal.aborted)return null;
+ signal.addEventListener('abort',abort,{once:true});
+ const timeout=setTimeout(abort,4000);
  try{
-  const res=await fetch(address(url)+'/presence',{signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error'});
+  const options={signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error'};
+  if(ticket){options.method='POST';options.body=ticket;}
+  const res=await fetch(address(url)+(ticket?'/presence/confirm':'/presence'),options);
   if(!res.ok)return {error:'HTTP '+res.status};
   const data=await res.json();
-  if(data.nearbox===3&&data.id)return {id:data.id};
+  if(ticket)return {confirmed:data.confirmed===true};
+  if(data.nearbox===3&&typeof data.id==='string'&&data.id)return {id:data.id,check:data.check};
   return {error:uiText('未识别')};
  }catch(e){return {error:location.protocol==='https:'&&url.startsWith('http:')?uiText('浏览器可能限制 HTTP'):e.name==='AbortError'?uiText('连接超时'):uiText('无法验证')};}
- finally{clearTimeout(timeout);}
+ finally{clearTimeout(timeout);signal.removeEventListener('abort',abort);}
+}
+// Only test the displayed entries. Pause in hidden tabs and discard stale replies on edits.
+function watchCenter(cards,tests){
+ let timer,cycle,round=0;
+ function suspend(){clearTimeout(timer);cycle?.abort();}
+ function dispose(){
+  suspend();observer.disconnect();if(stopCenter===dispose)stopCenter=()=>{};
+  document.removeEventListener('visibilitychange',resume);
+  window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',resume);
+ }
+ async function run(){
+  if(!cards.isConnected||document.hidden||!tests.length)return;
+  const {signal}=cycle=new AbortController();
+  try{
+   const pending=await Promise.all(tests.map(test=>test(signal)));
+   if(!signal.aborted&&cards.isConnected&&!document.hidden){
+    const wait=pending.some(Boolean)?[1400,2200,3500,5500,10000][Math.min(round++,4)]:15000;
+    timer=setTimeout(run,wait);
+   }
+  }catch(e){if(!signal.aborted)fail(e);}
+ }
+ function resume(event){
+  if(event.type==='pageshow'&&!event.persisted)return;
+  suspend();round=0;run();
+ }
+ const observer=new MutationObserver(()=>{if(!cards.isConnected)dispose();});
+ observer.observe($('panelBody'),{childList:true});
+ document.addEventListener('visibilitychange',resume);
+ window.addEventListener('pagehide',suspend);window.addEventListener('pageshow',resume);
+ stopCenter=dispose;run();
 }
 function deviceCenter(){
+ stopCenter();
+ const tests=[];
  const list=getDevices(),cards=el('div','deviceCards'),bar=el('div','controls');
  bar.append(button(uiText('＋ 添加设备'),()=>editDevice(),'primary'),button(uiText('重新诊断'),deviceCenter));
  if(info)bar.append(button(uiText('本机连接详情'),()=>{
    panel(uiText('连接诊断'),el('p','',uiText('设备 · ')+info.device),el('p','',uiText('主网址 · ')+(info.alias||uiText('未注册，使用备用地址'))),el('p','',uiText('数字地址 · ')+info.host),el('p','',uiText('权限 · ')+(info.readonly?uiText('只读'):uiText('读写'))+'   /   '+(secure?'HTTPS':'HTTP')),button(uiText('返回设备列表'),deviceCenter));
  }));
- panel(uiText('我的设备'),bar,cards,el('small','',uiText('仅检查列表中的简传地址。主网址异常时请核对备用地址、Wi-Fi 和代理例外。浏览器拦截、证书未确认或旧版设备也可能导致无法验证。入口保存在当前浏览器的本网址下。')));
+ const live=el('div','centerLive');live.append(el('i'),el('strong','',uiText('联动检测')),el('span','',uiText('保持此页打开，手机开启共享后将自动确认连接。')));
+ panel(uiText('我的设备'),live,bar,cards,el('small','',uiText('仅检查列表中的简传地址。主网址异常时请核对备用地址、Wi-Fi 和代理例外。浏览器拦截、证书未确认或旧版设备也可能导致无法验证。入口保存在当前浏览器的本网址下。')));
  if(!list.length)cards.append(el('p','',uiText('添加第一台设备后即可测试连接。')));
  for(const [i,d] of list.entries()){
   const row=el('div','deviceCard'),symbol=el('div','deviceSymbol '+(d.kind==='平板'?'tablet':''));symbol.append(el('i'));
@@ -80,26 +119,56 @@ function deviceCenter(){
   const go=button(uiText('打开'),()=>open(d.url)),secondary=button(uiText('用备用地址打开'),()=>open(d.backup));
   action.append(go);if(d.backup)action.append(secondary);action.append(button(uiText('编辑'),()=>editDevice(i),'plain'));
   row.append(symbol,title,action);cards.append(row);
-  const test=async()=>{
-   const [a,b]=await Promise.all([probeDevice(d.url),probeDevice(d.backup)]);
-   const wrong=!!(a?.id&&b?.id&&a.id!==b.id),different=r=>!!(r?.id&&d.id&&r.id!==d.id);
-   const label=r=>!r?'':r.error|| (different(r)?uiText('设备已变化'):uiText('可访问'));
-   primary.textContent=d.url+'   ·   '+label(a);
-   if(b)backup.textContent=d.backup+'   ·   '+label(b);
+  const receipt=el('small','receipt');
+  receipt.hidden=true;title.append(receipt);
+  tests.push(async signal=>{
+   const valid=()=>cards.isConnected&&!signal.aborted&&!document.hidden;
+   const different=r=>!!(r?.id&&d.id&&r.id!==d.id);
+   const label=r=>!r?'':r.error||(different(r)?uiText('设备已变化'):uiText('可访问'));
+   async function probe(url,line){
+    if(!url)return null;
+    const r=await centerRequest(url,signal);
+    if(valid())line.textContent=url+'   ·   '+label(r);
+    return r;
+   }
+   const [a,b]=await Promise.all([probe(d.url,primary),probe(d.backup,backup)]);
+   if(!valid())return false;
+   const wrong=!!(a?.id&&b?.id&&a.id!==b.id);
    const current=info&&d.id===info.publicId;
+   go.disabled=false;go.textContent=uiText('打开');secondary.disabled=false;
+   hint.textContent='';status.classList.remove('live');
    if(wrong||different(a)||different(b)){
+    receipt.hidden=true;
     status.textContent=uiText('地址冲突');hint.textContent=uiText('地址指向了不同设备，请核对平板和手机名称。');
     go.disabled=different(a)||wrong&&!d.id;secondary.disabled=different(b)||wrong&&!d.id;
-   }else if(a?.id||b?.id){
-    status.textContent=current?uiText('当前设备'):a?.id?uiText('在线'):uiText('备用可用');
-    status.classList.add('live');
-    if(!a?.id)hint.textContent=uiText('主网址不可达，请用备用地址，检查名称是否重复。');
-    if(!d.id&&!d.backup&&a?.id&&cards.isConnected){d.id=a.id;saveDevices(list);}
-   }else{status.textContent=uiText('未连通');hint.textContent=uiText('请检查共享状态和端口。');}
+    return false;
+   }
+   if(!a?.id&&!b?.id){
+    receipt.hidden=true;status.textContent=uiText('未连通');hint.textContent=uiText('请检查共享状态和端口。');
+    return true;
+   }
+   status.textContent=current?uiText('当前设备'):a?.id?uiText('在线'):uiText('备用可用');
+   status.classList.add('live');
+   if(!a?.id)hint.textContent=uiText('主网址不可达，请用备用地址，检查名称是否重复。');
+   if(!d.id&&a?.id&&(!d.backup||b?.id===a.id)){
+    d.id=a.id;
+    const saved=getDevices(),entry=saved.find(x=>x.url===d.url&&x.backup===d.backup);
+    if(entry&&!entry.id){entry.id=a.id;saveDevices(saved);}
+   }
    if(current&&a?.id===info.publicId){go.textContent=uiText('已连接');go.disabled=true;}
-  };
-  test().catch(fail);
+   async function confirmRoute(url,r){
+    if(!r?.id||!r.check||!/^[\w-]{32}$/.test(r.check)||!valid())return false;
+    return (await centerRequest(url,signal,r.check))?.confirmed===true;
+   }
+   const [main,ip]=await Promise.all([confirmRoute(d.url,a),confirmRoute(d.backup,b)]);
+   if(!valid())return false;
+   receipt.hidden=!a?.check&&!b?.check;
+   receipt.classList.toggle('pending',!main&&!ip);
+   receipt.textContent=uiText(main&&ip?'✓ 双端已确认 · 两个地址':main?'✓ 双端已确认 · 主网址':ip?'✓ 双端已确认 · 备用地址':'等待手机确认');
+   return !a?.id||(!receipt.hidden&&!main&&!ip);
+  });
  }
+ watchCenter(cards,tests);
 }
 
 let tabs=[],tabIndex=0,restoring=false,undoBatch=[];

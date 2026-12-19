@@ -16,7 +16,7 @@ function watch(tab){tab.setDefaultTimeout(7000);tab.on('pageerror',e=>errors.pus
  await p.goto(url);assert.equal(await p.inputValue('#language'),'system');
  assert.equal(await p.title(),'Simply Send · File manager');
  assert.equal(await p.locator('html').getAttribute('lang'),'en');
- assert.equal((await p.locator('.brandIcon').evaluate(i=>i.naturalWidth)),1254);
+ assert.equal((await p.locator('.brandIcon').evaluate(i=>i.naturalWidth)),192);
  assert.equal((await (await p.request.get(url+'/manifest-en.webmanifest')).json()).name,'Simply Send');
  await p.screenshot({path:'pair31-en.png'});
  await p.fill('#code',pin==='999999'?'000000':'999999');await p.click('#connect');

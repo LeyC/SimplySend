@@ -69,3 +69,10 @@
  #online #exit{margin-left:0}
  #panel .deviceFields{grid-template-columns:100%}
 }
+.centerLive{display:flex;gap:9px;align-items:center;background:var(--tint);color:var(--accent);border-radius:14px;padding:15px 18px;font-size:14px;flex-wrap:wrap}
+.centerLive i{background:var(--accent);width:8px;height:8px;margin-right:4px;border-radius:50%;box-shadow:0 0 0 4px var(--paper)}
+.centerLive span{color:var(--ink)}
+.deviceCard .receipt{margin-top:6px;color:var(--accent);font-weight:600}
+.deviceCard .receipt.pending{color:var(--muted)}
+.deviceCopy,.centerLive{min-width:0}
+#panelBody>.controls{flex-wrap:wrap}

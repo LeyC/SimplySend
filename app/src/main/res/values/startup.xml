@@ -1,0 +1,23 @@
+<resources>
+    <string name="prep_title">Preparing to share</string>
+    <string name="prep_wifi">Checking Wi-Fi</string>
+    <string name="prep_storage">Checking the shared folder</string>
+    <string name="prep_server">Starting file service</string>
+    <string name="prep_home">Checking the home page</string>
+    <string name="prep_probing">Checking for name conflicts</string>
+    <string name="prep_announce">Publishing short address</string>
+    <string name="prep_done">Ready to share</string>
+    <string name="prep_timeout">IP address ready</string>
+    <string name="prep_hint">Use the IP address below while the short address is pending.</string>
+    <string name="prep_failed">Short address unavailable. Use the IP address below.</string>
+    <string name="prep_check_failed">The home page did not respond. Check Wi-Fi and the shared folder, then retry.</string>
+    <string name="prep_center">Device center</string>
+    <string name="prep_wait">Open My devices on your computer to test access</string>
+    <string name="prep_ip">IP verified by device center</string>
+    <string name="prep_short">Short address verified by device center</string>
+    <string name="prep_both">Both addresses verified by device center</string>
+    <string name="prep_explain">The progress bar tracks phone readiness. Open the updated device center and add this address to test connectivity. Results last 45 seconds. These checks do not pair or access files.</string>
+    <string name="prep_unverified">No recent check</string>
+    <string name="prep_check_name">In progress</string>
+    <string name="prep_manual">Short address unavailable</string>
+</resources>

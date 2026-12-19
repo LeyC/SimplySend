@@ -131,7 +131,7 @@ async function executeTransfer(j,gen){
   if(tasks.every(terminal)){
    chime();
    if(localStorage.notice==='yes'&&window.Notification?.permission==='granted'){
-    try{new Notification(uiText('简传 · 传输已结束'),{body:uiText('完成 ')+uiText.count(ok,' 项，失败 ')+uiText.count(failed,' 项'),icon:'/celadon.png'});}catch{}
+    try{new Notification(uiText('简传 · 传输已结束'),{body:uiText('完成 ')+uiText.count(ok,' 项，失败 ')+uiText.count(failed,' 项'),icon:document.querySelector('.brandIcon').src});}catch{}
    }
   }
   if(tasks.some(t=>t.file)){

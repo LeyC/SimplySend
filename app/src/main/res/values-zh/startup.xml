@@ -1,0 +1,23 @@
+<resources>
+    <string name="prep_title">智能共享准备</string>
+    <string name="prep_wifi">正在检查 Wi-Fi</string>
+    <string name="prep_storage">正在读取共享目录</string>
+    <string name="prep_server">正在启动文件服务</string>
+    <string name="prep_home">正在验证共享首页</string>
+    <string name="prep_probing">正在检查短网址是否重名</string>
+    <string name="prep_announce">正在发布短网址</string>
+    <string name="prep_done">共享已就绪</string>
+    <string name="prep_timeout">数字地址已就绪</string>
+    <string name="prep_hint">短网址准备中，可先用下方数字地址。</string>
+    <string name="prep_failed">短网址暂不可用，请使用下方数字地址。</string>
+    <string name="prep_check_failed">共享首页自检未通过。请检查 Wi-Fi 和共享目录后重试。</string>
+    <string name="prep_center">设备中心联动</string>
+    <string name="prep_wait">可在电脑设备中心检测连接</string>
+    <string name="prep_ip">设备中心已验证数字地址</string>
+    <string name="prep_short">设备中心已验证短网址</string>
+    <string name="prep_both">设备中心已验证两个地址</string>
+    <string name="prep_explain">进度条完成代表手机已准备好。电脑打开新版设备中心并添加本机网址后，将自动检测连接。检测结果保留 45 秒，无需配对，无法访问文件。</string>
+    <string name="prep_unverified">尚无近期验证</string>
+    <string name="prep_check_name">正在准备</string>
+    <string name="prep_manual">短网址暂不可用</string>
+</resources>

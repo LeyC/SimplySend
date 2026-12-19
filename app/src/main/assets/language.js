@@ -2,6 +2,12 @@
 // Localize UI literals only. File names, user labels, paths and notes are never translated.
 const uiText=(()=>{
  const translations={
+  "联动检测": "Connection check",
+  "保持此页打开，手机开启共享后将自动确认连接。": "Keep this page open to verify connectivity when sharing starts.",
+  "✓ 双端已确认 · 两个地址": "✓ Confirmed on both devices · Both addresses",
+  "✓ 双端已确认 · 主网址": "✓ Confirmed on both devices · Main address",
+  "✓ 双端已确认 · 备用地址": "✓ Confirmed on both devices · Backup address",
+  "等待手机确认": "Waiting for device confirmation",
   "同步时文件发生变化，已跳过": "The file changed during sync and was skipped.",
   "临时副本校验失败，未提交新文件": "Temporary copy failed verification. The new file was not committed.",
   "保留文件名，已跳过": "Reserved name. Skipped.",

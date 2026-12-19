@@ -11,6 +11,17 @@ import java.util.*;
 public final class LanService extends Service implements SharedPreferences.OnSharedPreferenceChangeListener {
     static volatile ShareServer active;
     static volatile boolean starting;
+    static final int WIFI=0,FILES=1,LISTENER=2,HOME=3;
+    static volatile int stage=WIFI;
+    private boolean preparing;
+    private void stage(int step){if(!closed)stage=step;}
+    private final Runnable pollName=new Runnable(){
+        public void run(){
+            if(closed||server==null)return;
+            localName.refresh(server);
+            if(server.alias.isEmpty()&&!server.nameUnavailable)ui.postDelayed(this,200);
+        }
+    };
     static volatile String message="";
     static final String STOP="lan.nearbox.stop";
     static final String PREFS="local", TREE="tree";
@@ -126,7 +137,8 @@ public final class LanService extends Service implements SharedPreferences.OnSha
     };
     @Override public int onStartCommand(Intent i,int flags,int startId){
         if(i==null || STOP.equals(i.getAction())){finish("");return START_NOT_STICKY;}
-        if(server!=null || closed)return START_NOT_STICKY;
+        if(server!=null || preparing || closed)return START_NOT_STICKY;
+        preparing=true;stage=WIFI;starting=true;
         all=getSharedPreferences(PREFS,0).getBoolean(ALL,false);
         try {foreground();}catch(Exception e){finish(Lang.text(LanService.this, R.string.msg_cannot_start_the_sharing_service_check));return START_NOT_STICKY;}
         String saved=getSharedPreferences(PREFS,0).getString(TREE,"");
@@ -138,6 +150,7 @@ public final class LanService extends Service implements SharedPreferences.OnSha
                 if((config.getBoolean("restrict",false)||"auto".equals(i.getAction()))&&!trusted(this,config)){
                     ui.post(()->finish(Lang.text(LanService.this, R.string.msg_this_network_is_untrusted_or_unavailable)));return;
                 }
+                stage(FILES);
                 Map<String,byte[]> web=new HashMap<>();
                 for(String file:new String[]{"index.html","app.js","style.css","tools.js","tools.css","plus.js","plus.css","hash.js","manifest.webmanifest","manifest-en.webmanifest","celadon.png","language.js","language.css","hub.js","hub.css","queue.js"}){
                     try(InputStream in=getAssets().open(file)){
@@ -150,14 +163,25 @@ public final class LanService extends Service implements SharedPreferences.OnSha
                 SharedPreferences prefs=getSharedPreferences(PREFS,0);
                 String label=prefs.getString("label","jc");idle=prefs.getInt("idle",30);
                 stopOnExit=prefs.getBoolean("stopOnExit",false);
+                files.root();
+                if(closed)return;
+                stage(LISTENER);
                 LocalTls tls=prefs.getBoolean("tls",false)?new LocalTls(getNoBackupFilesDir(),label,a.getAddress()):null;
                 ShareServer ready=new ShareServer(a.getAddress(),a.getPrefixLength(),files,web,
                     prefs.getInt("port",8787),tls==null?null:tls.context,new PhoneState(this));
                 ready.readOnly=prefs.getBoolean("readonly",false);ready.deviceName=device(prefs);
                 ready.label=label;if(tls!=null)ready.fingerprint=tls.fingerprint;
+                if(closed){ready.close();return;}
+                try{
+                    ready.start();stage(HOME);
+                    ready.checkHome(tls);
+                }catch(Exception failed){
+                    ready.close();
+                    ui.post(()->{if(!closed)finish(Lang.text(LanService.this,R.string.prep_check_failed));});return;
+                }
                 ui.post(()->{
                     if(closed || server!=null){ready.close();return;}
-                    server=ready;server.start();active=ready;starting=false;ui.postDelayed(check,3000);
+                    server=ready;active=ready;starting=false;ui.postDelayed(check,3000);
                     ui.postDelayed(speedTick,1000);
                     int expiry=prefs.getInt("retention",0);
                     if(!ready.readOnly)new Thread(()->{
@@ -166,8 +190,9 @@ public final class LanService extends Service implements SharedPreferences.OnSha
                     },"NearBox trash maintenance").start();
                     refreshTile();
                     localName.start(getApplicationContext(),a.getAddress(),ready);
+                    pollName.run();
                 });
-            }catch(Exception e){ui.post(()->finish(Lang.text(LanService.this, R.string.msg_cannot_start_sharing_check_wi_fi)));}
+            }catch(Exception e){ui.post(()->{if(!closed)finish(Lang.text(LanService.this, R.string.msg_cannot_start_sharing_check_wi_fi));});}
         },"NearBox start").start();
         return START_NOT_STICKY;
     }
@@ -176,7 +201,7 @@ public final class LanService extends Service implements SharedPreferences.OnSha
         message=msg;shutdown();stopSelf();
     }
     private void shutdown(){
-        closed=true;ui.removeCallbacks(check);ui.removeCallbacks(speedTick);
+        closed=true;stage=WIFI;ui.removeCallbacks(pollName);ui.removeCallbacks(check);ui.removeCallbacks(speedTick);
         if(server!=null){server.close();server.sample();server=null;}
         localName.stop();
         active=null;starting=false;stopForeground(STOP_FOREGROUND_REMOVE);

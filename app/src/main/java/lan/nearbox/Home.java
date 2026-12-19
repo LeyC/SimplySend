@@ -65,7 +65,10 @@ public final class Home extends SheetHost {
             detail(box,getString(R.string.msg_service),getString(s.listening()?R.string.msg_listening:R.string.msg_stopped));
             detail(box,getString(R.string.msg_access),getString(s.readOnly?R.string.msg_read_only:R.string.msg_read_and_write));
             detail(box,getString(R.string.msg_ip_address),s.scheme+s.host);
-            detail(box,getString(R.string.msg_local_name),s.alias.isEmpty()?getString(R.string.msg_not_advertised_yet_use_the_ip):s.alias);
+            detail(box,getString(R.string.msg_local_name),s.alias.isEmpty()?getString(s.nameUnavailable?R.string.prep_manual:R.string.prep_check_name):s.alias);
+            int status=s.centerStatus();
+            detail(box,getString(R.string.prep_center),getString(status==0?R.string.prep_unverified:verificationLabel(status)));
+            sheet.hint(getString(R.string.prep_explain));
             if(!s.alias.isEmpty()&&!s.alias.startsWith(local+"."))sheet.hint(getString(R.string.msg_a_name_conflict_was_detected_use).trim());
             if(s.port()!=prefs.getInt("port",8787))sheet.hint(getString(R.string.msg_the_default_port_is_in_use).trim());
             if(!s.lastIssue.isEmpty())sheet.hint(getString(R.string.msg_last_issue).trim()+"  "+getString(R.string.msg_incorrect_pairing_code_or_too_many));
@@ -166,7 +169,7 @@ public final class Home extends SheetHost {
         try{startActivityForResult(i,save?40:41);}catch(Exception ex){message=getString(R.string.msg_cannot_open_the_system_file_picker);render();}
     }
     private final Runnable ticker=new Runnable(){
-        public void run(){render();ui.postDelayed(this,600);}
+        public void run(){render();ui.postDelayed(this,starting?150:600);}
     };
     private void button(LinearLayout p,String title,int bg,int fg,View.OnClickListener click){
         TextView b=label(p,title,16,fg,16,true);
@@ -563,13 +566,39 @@ public final class Home extends SheetHost {
         if(s.transfers.get()>0)confirm(R.string.msg_stop_active_transfers,getString(R.string.msg_unfinished_transfers_will_be_interrupted),R.string.msg_keep_transferring,R.string.msg_stop_sharing,true,stop);
         else stop.run();
     }
+    private int verificationLabel(int status){
+        return status==3?R.string.prep_both:status==2?R.string.prep_short:status==1?R.string.prep_ip:R.string.prep_wait;
+    }
+    private void preparation(LinearLayout hero,ShareServer server,String alias,int pale){
+        boolean fallback=server!=null&&server.nameUnavailable&&alias.isEmpty();
+        int step=server==null?stage:!alias.isEmpty()||fallback?6:server.announcing?5:4;
+        int[] titles={R.string.prep_wifi,R.string.prep_storage,R.string.prep_server,
+            R.string.prep_home,R.string.prep_probing,R.string.prep_announce,
+            fallback?R.string.prep_timeout:R.string.prep_done};
+        int percent=new int[]{0,15,30,50,70,85,100}[step];
+        LinearLayout row=pairRow(hero,16);
+        int mint=0xffa8ffe3;
+        TextView task=stretch(label(row,getString(titles[step]),14,WHITE,0,true),0);
+        task.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        TextView amount=label(row,percent+"%",14,mint,0,true);
+        amount.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
+        LinearLayout track=pairRow(hero,8);
+        track.setBackground(shape(0x46ffffff,8));track.setWeightSum(100f);
+        if(percent>0){
+            View completed=new View(this);completed.setBackground(shape(mint,8));
+            track.addView(completed,new LinearLayout.LayoutParams(0,dp(6),percent));
+        }
+        track.setMinimumHeight(dp(6));
+        if(server!=null&&alias.isEmpty())label(hero,getString(fallback?R.string.prep_failed:R.string.prep_hint),13,pale,10,false);
+    }
     private void render(){
         ShareServer s=active;
         String saved=prefs.getString(TREE,"");
         boolean all=prefs.getBoolean(ALL,false);
         boolean on=s!=null, chosen=all?AllStorage.granted(this):!saved.isEmpty();
         String alias=on?s.alias:"";
-        String state=saved+starting+message+all+chosen+(on?s.host+alias+s.code+s.received.get()+"/"+s.devices.size()+"/"+s.notes.size():"");
+        int verified=on?s.centerStatus():0;
+        String state=saved+starting+stage+message+all+chosen+(on?verified+"/"+s.announcing+"/"+s.nameUnavailable:"")+(on?s.host+alias+s.code+s.received.get()+"/"+s.devices.size()+"/"+s.notes.size():"");
         if(state.equals(last)){if(on&&flow!=null){flow.setText(Lang.rates(this,s.rates));if(chart!=null)chart.invalidate();if(++lastSample%4==0&&totals!=null)totals.setText(stats.counters(false));}return;}last=state;
         page.removeAllViews();chart=null;totals=null;flow=null;
         LinearLayout bar=panel(page,0,0);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -594,13 +623,14 @@ public final class Home extends SheetHost {
         // Keep the same heading and primary slot above all connection-specific details.
         label(hero,getString(R.string.msg_share_files_over_wi_fi),23,WHITE,0,true);
         int cta=on?R.string.msg_stop_sharing:starting?R.string.msg_starting_2:chosen?R.string.msg_start_sharing:all?R.string.msg_allow_access_to_all_files:R.string.msg_select_a_folder;
-        button(hero,getString(cta),WHITE,on?0xffb63638:BLUE,v->{
+        button(hero,starting&&!on?getString(R.string.prep_title):getString(cta),WHITE,on?0xffb63638:BLUE,v->{
             if(on){stopSharing(s);return;}
             if(starting||active!=null)return;
             if(chosen)requestStart();else if(all)authorize();else choose();
         });
+        if(on||starting)preparation(hero,s,alias,pale);
         if(on){
-            label(hero,device(prefs)+getString(R.string.msg_open_in_browser),14,pale,16,false);
+            if(!alias.isEmpty())label(hero,device(prefs)+getString(R.string.msg_open_in_browser),14,pale,13,false);
             TextView url=label(hero,s.scheme+(alias.isEmpty()?s.host:alias),22,WHITE,8,true);
             url.setMaxLines(1);url.setAutoSizeTextTypeUniformWithConfiguration(10,22,1,1);
             url.setMinHeight(dp(32));url.setTextIsSelectable(true);
@@ -608,14 +638,16 @@ public final class Home extends SheetHost {
                 TextView fallback=label(hero,getString(R.string.msg_backup)+s.scheme+s.host,15,pale,5,false);
                 fallback.setTextIsSelectable(true);
             }
-            label(hero,getString(R.string.msg_pairing_code),14,pale,19,false);
+            TextView check=label(hero,(verified==0?"":"✓  ")+getString(verificationLabel(verified)),13,verified==0?pale:0xffa8ffe3,8,verified!=0);
+            check.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            label(hero,getString(R.string.msg_pairing_code),14,pale,14,false);
             TextView pin=label(hero,s.code.substring(0,3)+" "+s.code.substring(3),36,WHITE,4,true);
             pin.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);pin.setLetterSpacing(.08f);
             int mins=prefs.getInt("idle",30);
 
             label(hero,getString(R.string.msg_files_received)+s.received.get()+getString(R.string.msg_label_)+(mins==0?getString(R.string.msg_stop_manually):getString(R.string.msg_stop_after)+mins+getString(R.string.msg_min_idle)),13,pale,14,false);
             if(!s.fingerprint.isEmpty())button(hero,getString(R.string.msg_view_https_fingerprint),WHITE,BLUE,v->fingerprint(s));
-        }else{
+        }else if(!starting){
             label(hero,getString(R.string.msg_join_the_same_wi_fi_network),15,pale,15,false)
                 .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
         }

@@ -129,7 +129,7 @@ final class ShareServer implements Closeable {
         listener=tls==null?new ServerSocket():tls.getServerSocketFactory().createServerSocket();
         state=settings;scheme=tls==null?"http://":"https://";
         this.prefix=prefix;
-        fs=storage; assets=web;
+        fs=storage; assets=prepareAssets(web);
         code=String.format(Locale.US,"%06d",random.nextInt(1000000));
         seen.put("root",fs.root());
         scope=storage.getClass().getSimpleName()+"-"+pack(seen.get("root").id);
@@ -137,6 +137,86 @@ final class ShareServer implements Closeable {
         try { listener.bind(new InetSocketAddress(address,port)); }
         catch(BindException busy) { listener.bind(new InetSocketAddress(address,0)); }
         host=address.getHostAddress()+":"+listener.getLocalPort();
+    }
+    // Only packaged JS, styles and images get immutable URLs. The HTML and all user data stay fresh.
+    private final Map<String,String> staticPaths=new HashMap<>();
+    private Map<String,byte[]> prepareAssets(Map<String,byte[]> source)throws IOException{
+        Map<String,byte[]> result=new HashMap<>(source);
+        if(!source.containsKey("/"))return result;
+        String page=new String(source.get("/"),StandardCharsets.UTF_8);
+        for(Map.Entry<String,byte[]> file:source.entrySet()){
+            String path=file.getKey();
+            if(!path.matches("/[A-Za-z0-9_-]+\\.(js|css|png)"))continue;
+            String url;
+            try{url=path+"?v="+hash(file.getValue()).substring(0,22).replace('+','-').replace('/','_');}
+            catch(Exception unavailable){throw new IOException(unavailable);}
+            staticPaths.put(url,path);
+            page=page.replace("\""+path+"\"","\""+url+"\"");
+            if(path.equals("/celadon.png")){
+                for(String manifest:new String[]{"/manifest.webmanifest","/manifest-en.webmanifest"}){
+                    if(source.containsKey(manifest))
+                        result.put(manifest,bytes(new String(source.get(manifest),StandardCharsets.UTF_8).replace(path,url)));
+                }
+            }
+        }
+        result.put("/",bytes(page));
+        return result;
+    }
+    // Verify the listener bound to the Wi-Fi address, including the entire landing page.
+    void checkHome(LocalTls tls)throws IOException{
+        byte[] expected=assets.get("/");
+        if(expected==null||expected.length==0)throw new IOException("Missing home page");
+        try(Socket plain=new Socket(Proxy.NO_PROXY)){
+            plain.connect(new InetSocketAddress(listener.getInetAddress(),port()),2000);
+            plain.setSoTimeout(2500);
+            try(Socket probe=tls==null?plain:tls.checkSocket(plain,listener.getInetAddress().getHostAddress(),port())){
+                probe.setSoTimeout(2500);
+                probe.getOutputStream().write(bytes("GET / HTTP/1.1\r\nHost: "+host+"\r\nConnection: close\r\n\r\n"));
+                DataInputStream input=new DataInputStream(new BufferedInputStream(probe.getInputStream()));
+                if(!line(input).startsWith("HTTP/1.1 200 "))throw new IOException("Local HTTP check failed");
+                for(int i=0;!line(input).isEmpty();i++)if(i>64)throw new IOException();
+                byte[] page=new byte[expected.length];input.readFully(page);
+                if(!Arrays.equals(expected,page))throw new IOException("Unexpected home page");
+            }
+        }
+    }
+
+    volatile boolean announcing,nameUnavailable;
+    private static final class Check {
+        final String peer,authority,origin;
+        final long started=System.nanoTime();
+        Check(String peer,String authority,String origin){this.peer=peer;this.authority=authority;this.origin=origin;}
+    }
+    private final Map<String,Check> checks=Collections.synchronizedMap(new LinkedHashMap<String,Check>(){
+        protected boolean removeEldestEntry(Map.Entry<String,Check> e){return size()>128;}
+    });
+    private volatile Check checkedIp,checkedName;
+    private boolean recent(Check c,String address){
+        return c!=null&&c.authority.equalsIgnoreCase(address)&&System.nanoTime()-c.started<45000000000L;
+    }
+    int centerStatus(){return (recent(checkedIp,host)?1:0)|(recent(checkedName,alias)?2:0);}
+    private void presence(InputStream in,OutputStream out,String method,String path,Map<String,String> h,String authority)throws IOException{
+        // Same-origin GET may omit Origin, while the corresponding POST includes it.
+        String origin=h.getOrDefault("origin",scheme+authority).toLowerCase(Locale.ROOT);
+        if(!origin.equals("null")&&!origin.matches("https?://([a-z0-9-]+\\.local|localhost|(?:10|127)\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2[0-9]|3[01])\\.\\d+\\.\\d+)(:[0-9]+)?")){
+            error(out,403,"仅支持局域网设备中心");return;
+        }
+        // Reply only to a one-use challenge from this session, route, browser origin and peer.
+        // This is liveness feedback, not a paired session. Never touch the idle timer or file state.
+        byte[] marker;
+        if(method.equals("GET")&&path.equals("/presence")){
+            String ticket=token();
+            checks.put(ticket,new Check(peer(),authority,origin));
+            marker=bytes("{\"nearbox\":3,\"id\":"+quote(state.publicId())+",\"check\":"+quote(ticket)+"}");
+        }else if(method.equals("POST")&&path.equals("/presence/confirm")&&"32".equals(h.get("content-length"))&&!h.containsKey("transfer-encoding")){
+            byte[] ticket=new byte[32];new DataInputStream(in).readFully(ticket);
+            Check c=checks.remove(new String(ticket,StandardCharsets.US_ASCII));
+            if(c==null||!c.peer.equals(peer())||!c.origin.equals(origin)||!c.authority.equalsIgnoreCase(authority)
+                ||System.nanoTime()-c.started>12000000000L){error(out,403,"验证已过期");return;}
+            if(authority.equals(host))checkedIp=c;else checkedName=c;
+            marker=bytes("{\"confirmed\":true}");
+        }else{error(out,400,"请求无效");return;}
+        header(out,200,"application/json",marker.length,"Access-Control-Allow-Origin: *\r\n");out.write(marker);
     }
     void start() {
         new Thread(()->{
@@ -234,8 +314,11 @@ final class ShareServer implements Closeable {
         throw new IOException();
     }
     private static void header(OutputStream out,int status,String type,long length,String extra) throws IOException {
+        header(out,status,type,length,extra,"no-store");
+    }
+    private static void header(OutputStream out,int status,String type,long length,String extra,String cache) throws IOException {
         out.write(bytes("HTTP/1.1 "+status+(status==200?" OK":status==206?" Partial Content":" Error")+"\r\nConnection: close\r\n"+
-            "Cache-Control: no-store\r\nContent-Type: "+type+"\r\n"+
+            "Cache-Control: "+cache+"\r\nContent-Type: "+type+"\r\n"+
             (length<0?"":"Content-Length: "+length+"\r\n")+extra+
             "X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n"+
             "Content-Security-Policy: default-src 'self'; connect-src 'self' http: https:; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'\r\n\r\n"));
@@ -713,21 +796,18 @@ final class ShareServer implements Closeable {
             if(h.put(k,row.substring(p+1).trim())!=null)return;
         }
         String authority=h.get("host"), localName=alias;
-        if("GET".equals(req[0])&&path.equals("/presence")&&(host.equals(authority)||!localName.isEmpty()&&localName.equalsIgnoreCase(authority))){
-            String origin=h.getOrDefault("origin","null").toLowerCase(Locale.ROOT);
-            if(!origin.equals("null")&&!origin.matches("https?://([a-z0-9-]+\\.local|localhost|(?:10|127)\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2[0-9]|3[01])\\.\\d+\\.\\d+)(:[0-9]+)?")){
-                error(out,403,"仅支持局域网设备中心");return;
-            }
-            byte[] marker=bytes("{\"nearbox\":3,\"id\":"+quote(state.publicId())+"}");
-            header(out,200,"application/json",marker.length,"Access-Control-Allow-Origin: *\r\n");out.write(marker);return;
+        if((path.equals("/presence")||path.equals("/presence/confirm"))&&(host.equals(authority)||!localName.isEmpty()&&localName.equalsIgnoreCase(authority))){
+            presence(in,out,req[0],path,h,authority);return;
         }
         if((!host.equals(authority) && (localName.isEmpty() || !localName.equalsIgnoreCase(authority))) ||
            (h.containsKey("origin") && !(scheme+authority).equalsIgnoreCase(h.get("origin"))) ||
            h.containsKey("transfer-encoding")){error(out,403,"仅允许通过手机显示的地址访问");return;}
         if(path.equals("/pane"))path="/";
+        boolean versioned=staticPaths.containsKey(path);
+        if(versioned)path=staticPaths.get(path);
         if("GET".equals(req[0]) && assets.containsKey(path)){
             byte[] data=assets.get(path);
-            header(out,200,path.endsWith(".js")?"text/javascript; charset=utf-8":path.endsWith(".css")?"text/css; charset=utf-8":path.endsWith(".webmanifest")?"application/manifest+json":path.endsWith(".png")?"image/png":"text/html; charset=utf-8",data.length,"");
+            header(out,200,path.endsWith(".js")?"text/javascript; charset=utf-8":path.endsWith(".css")?"text/css; charset=utf-8":path.endsWith(".webmanifest")?"application/manifest+json":path.endsWith(".png")?"image/png":"text/html; charset=utf-8",data.length,"",versioned?"private, max-age=31536000, immutable":"no-store");
             out.write(data);return;
         }
         if("GET".equals(req[0]) && (path.startsWith("/view/")||path.startsWith("/thumb/"))){

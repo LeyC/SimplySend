@@ -59,7 +59,7 @@ public class PanelTest {
             rounded.addRoundRect(0,0,width,ph,h.dp(26),h.dp(26),android.graphics.Path.Direction.CW);c.clipPath(rounded);
             p.jumpDrawablesToCurrentState();p.draw(c);
         }
-        try(OutputStream out=new FileOutputStream("ui313-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
+        try(OutputStream out=new FileOutputStream("ui320-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
         b.recycle();
     }
     private SharedPreferences prepare(boolean night){
@@ -83,6 +83,66 @@ public class PanelTest {
         ed.commit();
         assertEquals(224L*1024*1024,st.usage(true).today[0]+st.usage(true).today[1]);
         assertEquals(5,st.usage(true).days.size());
+    }
+    private static String request(ShareServer s,String hostname,String path,String content)throws Exception{
+        try(java.net.Socket socket=new java.net.Socket("127.0.0.1",s.port())){
+            socket.setSoTimeout(2500);
+            String header=(content==null?"GET":"POST")+" "+path+" HTTP/1.1\r\nHost: "+hostname+
+                (path.startsWith("/presence")?"\r\nOrigin: null":"")+"\r\nConnection: close\r\nContent-Length: "+(content==null?0:content.length())+"\r\n\r\n";
+            socket.getOutputStream().write((header+(content==null?"":content)).getBytes("UTF-8"));
+            return new String(socket.getInputStream().readAllBytes(),"UTF-8");
+        }
+    }
+    private static String challenge(ShareServer s,String hostname)throws Exception{
+        String response=request(s,hostname,"/presence",null);
+        assertTrue(response.startsWith("HTTP/1.1 200"));assertTrue(response.contains("Cache-Control: no-store"));
+        return new org.json.JSONObject(response.split("\r\n\r\n")[1]).getString("check");
+    }
+    private static void acknowledge(ShareServer s,String hostname)throws Exception{
+        String ticket=challenge(s,hostname);
+        String reply=request(s,hostname,"/presence/confirm",ticket);
+        assertTrue(reply.contains("\"confirmed\":true"));
+        assertTrue(request(s,hostname,"/presence/confirm",ticket).startsWith("HTTP/1.1 403"));
+    }
+    @Test public void namePublishedOnlyAfterAnnouncement()throws Exception{
+        String label="jc8s7";
+        java.net.InetAddress ip=java.net.InetAddress.getByAddress(label,new byte[]{127,0,0,1});
+        try(ShareServer server=new ShareServer(ip,8,new Fixture(),new HashMap<>());
+            javax.jmdns.JmDNS dns=javax.jmdns.JmDNS.create(ip,label)){
+            assertEquals("",LocalName.published(dns,server));
+            javax.jmdns.impl.JmDNSImpl instance=(javax.jmdns.impl.JmDNSImpl)dns;
+            assertTrue(instance.waitForAnnounced(15000));
+            assertEquals(label+".local:"+server.port(),LocalName.published(dns,server));
+            server.fingerprint="test";server.label="other";
+            assertEquals("",LocalName.published(dns,server));
+        }
+    }
+    @Test public void verifyWebAndChecks()throws Exception{
+        Map<String,byte[]> web=new HashMap<>();
+        web.put("/","<script src=\"/app.js\"></script>".getBytes());web.put("/app.js","one".getBytes());
+        String first;
+        try(ShareServer s=new ShareServer(java.net.InetAddress.getByName("127.0.0.1"),8,new Fixture(),web)){
+            s.start();s.checkHome(null);s.alias="jc.local:"+s.port();
+            long before=s.lastUse;
+            String page=request(s,s.host,"/",null);
+            assertTrue(page.contains("Cache-Control: no-store"));first=page.split("src=\"")[1].split("\"")[0];
+            assertTrue(first.startsWith("/app.js?v="));
+            assertTrue(request(s,s.host,first,null).contains("immutable"));
+            assertTrue(request(s,s.host,"/app.js",null).contains("Cache-Control: no-store"));
+            String ticket=challenge(s,s.host);assertEquals(0,s.centerStatus());
+            assertTrue(request(s,s.alias,"/presence/confirm",ticket).startsWith("HTTP/1.1 403"));
+            assertEquals(0,s.centerStatus());
+            acknowledge(s,s.host);assertEquals(1,s.centerStatus());
+            acknowledge(s,s.alias);assertEquals(3,s.centerStatus());
+            s.alias="other.local:"+s.port();assertEquals(1,s.centerStatus());
+            assertEquals(before,s.lastUse);assertTrue(s.devices.isEmpty());assertEquals(0,s.pulse);
+        }
+        web.put("/app.js","two".getBytes());
+        try(ShareServer s=new ShareServer(java.net.InetAddress.getByName("127.0.0.1"),8,new Fixture(),web)){
+            s.start();assertEquals(0,s.centerStatus());
+            assertFalse(request(s,s.host,"/",null).contains(first));
+            assertFalse(request(s,s.host,first,null).contains("immutable"));
+        }
     }
     @Test public void previewLight()throws Exception{preview(false,false);}
     @Test public void previewDark()throws Exception{preview(true,false);}
@@ -114,13 +174,39 @@ public class PanelTest {
             click(page,h.getString(R.string.msg_trusted_wi_fi));shot(h,key+"wifi",true);dialog().dismiss();
             ctl.pause();
             try(ShareServer s=new ShareServer(java.net.InetAddress.getByName("127.0.0.1"),8,new Fixture(),new HashMap<>())){
-                LanService.active=s;s.alias="jc.local:8787";s.devices.put("demo","192.168.1.12");
+                LanService.starting=true;LanService.stage=LanService.HOME;ctl.resume();
+                text(page,"50%");shot(h,key+"checking",false);ctl.pause();
+                LanService.starting=false;LanService.stage=LanService.WIFI;
+                LanService.active=s;s.start();ctl.resume();
+                text(page,"70%");assertNull(find(page,"jc.local:8787"));
+                text(page,h.getString(R.string.prep_hint));
+                text(page,"http://127.0.0.1").setText("http://192.168.1.66:8787");
+                text(page,s.code.substring(0,3)+" "+s.code.substring(3)).setText("382 617");
+                shot(h,key+"preparing",false);
+                assertEquals(expected,position(page,text(page,h.getString(R.string.msg_stop_sharing))));
+                ctl.pause();s.announcing=true;ctl.resume();text(page,"85%");
+                ctl.pause();s.nameUnavailable=true;ctl.resume();
+                text(page,h.getString(R.string.prep_failed));text(page,"100%");
+                text(page,"http://127.0.0.1").setText("http://192.168.1.66:8787");
+                text(page,s.code.substring(0,3)+" "+s.code.substring(3)).setText("382 617");
+                shot(h,key+"fallback",false);ctl.pause();
+                s.nameUnavailable=false;s.announcing=false;s.alias="jc.local:8787";ctl.resume();
+                text(page,h.getString(R.string.prep_wait));text(page,"100%");
+                text(page,"http://127.0.0.1").setText(h.getString(R.string.msg_backup)+"http://192.168.1.66:8787");
+                text(page,s.code.substring(0,3)+" "+s.code.substring(3)).setText("382 617");
+                shot(h,key+"ready",false);ctl.pause();
+                acknowledge(s,s.host);acknowledge(s,s.alias);
+                s.devices.put("demo","192.168.1.12");
                 s.notes.add("旅行记录 · Summer");s.received.set(8);
                 for(int i=0;i<60;i++){s.chart[0][i]=(long)((11+Math.sin(i*.22)*3+Math.sin(i*.69)*1.9)*1048576);s.chart[1][i]=(long)((4+Math.cos(i*.46)*2)*1048576);}
                 s.rates="接收 14.6 MB/s   ·   发送 4.1 MB/s";ctl.resume();
                 text(page,s.code.substring(0,3)+" "+s.code.substring(3)).setText("382 617");
                 text(page,"http://127.0.0.1").setText(h.getString(R.string.msg_backup)+"http://192.168.1.66:8787");
-                shot(h,key+"on",false);
+                text(page,h.getString(R.string.prep_both));shot(h,key+"on",false);
+                h.getSharedPreferences("local",0).edit().putInt("port",s.port()).commit();
+                click(page,h.getString(R.string.msg_diagnostics));text(root(dialog()),h.getString(R.string.prep_both));
+                text(root(dialog()),"http://127.0.0.1").setText("http://192.168.1.66:8787");
+                shot(h,key+"linked",true);dialog().dismiss();
                 assertEquals(expected,position(page,text(page,h.getString(R.string.msg_stop_sharing))));
                 assertNull(find(page,h.getString(R.string.msg_start_sharing)));
                 click(page,h.getString(R.string.msg_devices));shot(h,key+"devices",true);dialog().dismiss();

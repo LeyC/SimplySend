@@ -27,9 +27,8 @@ function watch(tab){tab.setDefaultTimeout(7000);tab.on('pageerror',e=>errors.pus
  await p.locator('#rows').getByText('上传文件',{exact:true}).waitFor();
  await p.screenshot({path:'pc31-en.png'});
  await p.click('#transfers');assert.equal(await p.innerText('#panelTitle'),'Transfers');await p.click('#closePanel');
- await p.click('#split');
- await p.frameLocator('#rightPane').locator('#tabs .tab').first().waitFor();
- await p.click('#split');
+ await p.click('#showTree');await p.waitForSelector('#tree .selected');await p.click('#showQuick');
+ assert.equal(await p.innerText('#prevDir'),'Back');assert.match(await p.innerText('.addTab'),/New tab/);
  await p.route('**/chunk',async route=>{await new Promise(r=>setTimeout(r,1050));await route.continue()});
  await p.setInputFiles('#pick',{name:'下载.txt',mimeType:'text/plain',buffer:Buffer.from('Simply Send')});
  await p.waitForFunction(()=>running.size>0);

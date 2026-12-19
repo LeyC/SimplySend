@@ -151,7 +151,7 @@
     <string name="msg_only_the_selected_folder_and_its">"只共享当前选中的文件夹及子目录。也可以切换到全部共享存储。"</string>
     <string name="msg_https_is_on_verify_the_certificate">"HTTPS 已启用。请核对证书指纹后再配对。"</string>
     <string name="msg_http_is_unencrypted_use_only_on">"当前使用 HTTP 明文传输，仅限可信网络。可在共享设置中开启 HTTPS。"</string>
-    <string name="msg_simply_send_3_1_for_a">"简传 3.3.0   ·   若浏览器提示 502，请让代理绕过 .local 或使用数字地址。"</string>
+    <string name="msg_simply_send_3_1_for_a">"简传 3.4.0   ·   若浏览器提示 502，请让代理绕过 .local 或使用数字地址。"</string>
     <string name="msg_android_device">"安卓设备"</string>
     <string name="msg_local_file_sharing">"局域网共享"</string>
     <string name="msg_simply_send_sharing_all_accessible_storage">"简传 · 正在共享全部共享存储"</string>

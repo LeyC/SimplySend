@@ -186,7 +186,10 @@ public final class Home extends SheetHost {
         night=theme==2||theme==0&&(getResources().getConfiguration().uiMode&48)==32;
         if(night)setTheme(R.style.DarkTheme);
         if(night){INK=0xffedf3ff;GREY=0xffbbcae5;back=0xff10192a;card=0xff1e2a40;}
-        ScrollView scroll=new ScrollView(this);
+        ScrollView scroll=new RefreshScroll(this,accent(),()->{
+            last="";lastSample=0;
+            render();
+        });
         scroll.setBackgroundColor(back);scroll.setFillViewport(true);
         if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         getWindow().getDecorView().setSystemUiVisibility(night?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);

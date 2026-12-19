@@ -1,8 +1,7 @@
-#prevDir,#nextDir,#back{font-size:17px;border:1px solid var(--line);border-radius:9px;background:var(--paper);width:30px;height:30px}
 #prevDir:disabled,#nextDir:disabled{opacity:.45;cursor:default}
 #online{gap:10px}#online .dot{margin-right:0}.connected{margin-right:8px}
 #online button{font-size:14px;padding:8px 13px;font-weight:550}
-#online #exit{margin-left:3px}
+
 #transfers{color:var(--accent);background:var(--tint);border-color:transparent}
 .on,#online button.on,.tabs button.on{color:white;background:#285be8;border-color:#285be8}
 #thumbSize{width:95px;min-width:60px;accent-color:var(--blue);padding:0}
@@ -23,7 +22,7 @@
 .job progress{display:block;width:100%;height:6px;margin-top:8px;accent-color:var(--accent)}
 .job .mismatch{color:#d04747;font-weight:600}
 #jobList{max-height:55vh;overflow:auto}
-.facts{display:grid;grid-template-columns:110px 1fr;gap:16px;overflow-wrap:anywhere}.facts span{color:var(--muted)}
+.facts{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px 14px;padding:14px 18px;border:1px solid var(--line);border-radius:14px;font-size:14px;overflow-wrap:anywhere}.facts span{color:var(--muted)}
 .statsTop{display:flex;align-items:center;padding:16px 26px;gap:44px;border-radius:18px;background:var(--raised)}
 .ring{width:190px;height:190px;position:relative;display:grid;place-items:center;border-radius:50%;flex:none}
 .ringTotal{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;width:76%;height:76%;background:var(--raised)}
@@ -32,43 +31,7 @@
 .mark{width:9px;height:9px;border-radius:3px}.cat small{margin:0;font-size:12px}.cat b,.rank b{text-align:right}
 .ranking{max-height:36vh;overflow:auto;padding-right:10px}
 .rank{grid-template-columns:minmax(0,1fr) 18% 84px;font-size:14px}.rank button{justify-content:flex-start;text-align:left;overflow-wrap:anywhere;padding:0;color:var(--ink)}.rank small{font-size:12px}
-#rightPane{width:100%;border:0;height:100%;background:var(--soft);min-width:0}
-body.dual #files{width:100%;display:grid;grid-template-columns:192px minmax(0,1fr) minmax(0,1fr);gap:18px;height:calc(100dvh - 105px);margin:14px auto}
-body.dual .wrap,body.secondary .wrap{width:97%;max-width:none}
-body.dual aside{max-height:100%;position:static}
-.dual article,.secondary article{min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;height:100%;padding:0 6px 18px 0}
-body.secondary #files{display:block;margin:0;width:100%;height:100dvh}
-.secondary aside,.secondary header,.secondary footer,.dual footer,.secondary #queue{display:none}
-:is(.dual,.secondary) .row{grid-template-columns:20px minmax(80px,1fr) 78px 74px;gap:7px;padding:10px}
-:is(.dual,.secondary) .row .when,:is(.dual,.secondary) [data-sort=time],:is(.dual,.secondary) .resizer{display:none}
-:is(.dual,.secondary) .row .bytes,:is(.dual,.secondary) .row.head [data-sort=size]{display:flex}
-:is(.dual,.secondary) .heading{display:block;margin:0 0 12px}
-:is(.dual,.secondary) .heading h1{font-size:19px}
-.dual #title:before,.secondary #title:before{content:"左";background:var(--tint);color:var(--accent);padding:4px 8px;font-size:13px;vertical-align:middle;border-radius:8px;margin-right:8px}
-.secondary #title:before{content:"右";background:#d3f5ec;color:#087b67}
-:is(.dual,.secondary) .pathline{margin:10px 0;min-height:33px}
-:is(.dual,.secondary) .heading .controls{margin:0;justify-content:flex-start}
-:is(.dual,.secondary) .controls{gap:6px}
-:is(.dual,.secondary) .controls button{padding:7px 10px;font-size:13px;gap:6px}
-:is(.dual,.secondary) #drop{padding:8px}
-:is(.dual,.secondary) #drop svg{width:62px;height:50px;display:block}
-:is(.dual,.secondary) #drop strong{font-size:14px}
-:is(.dual,.secondary) #drop small{font-size:12px}
-:is(.dual,.secondary) .tools{display:block;margin:12px 0}
-:is(.dual,.secondary) .tools .controls{margin-top:7px}
-:is(.dual,.secondary) .search{flex:1;padding:6px;min-width:110px}
-:is(.dual,.secondary) .search input{width:100%;font-size:13px}
-:is(.dual,.secondary) .row .name{font-size:14px;gap:7px}
-:is(.dual,.secondary) .rowButtons{gap:0}
-:is(.dual,.secondary) .name svg,:is(.dual,.secondary) .file{width:28px;height:28px;flex-basis:28px}
-:is(.dual,.secondary) .grid .file,:is(.dual,.secondary) .grid .name svg{height:66px;width:66px;flex-basis:66px}
-body.drag article{outline:2px solid var(--accent);outline-offset:-3px;border-radius:14px}
 @media(max-width:1150px){
- body.dual #files{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:58px minmax(0,1fr);gap:10px}
- .dual aside{grid-column:1/-1;display:flex;overflow:auto;padding:6px;margin:0}
- .dual aside .group,.dual #capacity{display:none}
- .dual aside>div{display:flex;flex-shrink:0}.dual aside button{white-space:nowrap}
- .dual aside #manageQuick{flex:0 0 auto;width:auto;margin:0}
  .row{grid-template-columns:20px minmax(90px,1fr) 84px 76px;gap:6px}
  .row .when,[data-sort=time],.resizer{display:none}
 }
@@ -82,10 +45,12 @@ body.drag article{outline:2px solid var(--accent);outline-offset:-3px;border-rad
  .rank{grid-template-columns:1fr 70px}.rank progress{display:none}
  .job{grid-template-columns:1fr}
 }
-@media(max-width:760px){
- body.dual #files{grid-template-columns:100%;grid-template-rows:55px minmax(0,1fr) minmax(0,1fr)}
-}
-@media(max-width:470px){
- :is(.dual,.secondary) .row{grid-template-columns:16px minmax(75px,1fr) 62px}
- :is(.dual,.secondary) .row .bytes,:is(.dual,.secondary) .row.head [data-sort=size]{display:none}
+.propertySize{color:var(--accent)}
+#panelTitle{overflow-wrap:anywhere;font-size:21px}
+#closePanel{flex:none}
+@media(max-width:600px){
+ #panel{padding-inline:14px}
+ .facts{grid-template-columns:74px minmax(0,1fr);gap:10px;padding:12px}
+ .statsLegend{min-width:0;flex-basis:100%}
+ .cat{grid-template-columns:8px minmax(52px,1fr) auto auto;gap:5px}
 }

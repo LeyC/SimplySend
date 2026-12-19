@@ -48,13 +48,13 @@ let srv,browser;
  if(process.env.PREVIEW){
   for(const [theme,language] of [['light','zh'],['dark','zh'],['dark','en']]){
    await p.emulateMedia({colorScheme:theme});
-   await p.evaluate(([theme,language])=>{document.body.dataset.theme=theme;localStorage.setItem('simplySend.language',language)},[theme,language]);
+   await p.evaluate(([theme,language])=>{appearance.choose(theme);localStorage.setItem('simplySend.language',language)},[theme,language]);
    if(language==='en'){
     await p.reload();
     await p.evaluate(()=>{saveDevices([{label:'Android',url:'http://jc.local:8787',kind:'手机',backup:'http://192.168.1.66:8787'},{label:'Tablet',url:'http://pad.local:8888',kind:'平板',backup:'http://192.168.1.21:8888'}]);deviceCenter()});
     await p.locator('.receipt').first().filter({hasText:'Confirmed'}).waitFor();
    }
-   await p.screenshot({path:'center320-'+(language==='en'?'en':theme)+'.png',fullPage:true});
+   await p.screenshot({path:'center340-'+(language==='en'?'en':theme)+'.png',fullPage:true});
   }
  }
  await p.setViewportSize({width:370,height:800});

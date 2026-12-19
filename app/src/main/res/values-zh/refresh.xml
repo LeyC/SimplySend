@@ -1,0 +1,7 @@
+<resources>
+    
+    <string name="pull_action">刷新首页</string>
+    <string name="pull_start">↓  下拉刷新</string>
+    <string name="pull_release">↑  松开刷新</string>
+    <string name="pull_done">✓  已刷新</string>
+</resources>

@@ -59,7 +59,7 @@ public class PanelTest {
             rounded.addRoundRect(0,0,width,ph,h.dp(26),h.dp(26),android.graphics.Path.Direction.CW);c.clipPath(rounded);
             p.jumpDrawablesToCurrentState();p.draw(c);
         }
-        try(OutputStream out=new FileOutputStream("ui330-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
+        try(OutputStream out=new FileOutputStream("ui340-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
         b.recycle();
     }
     private SharedPreferences prepare(boolean night){
@@ -182,6 +182,51 @@ public class PanelTest {
         }
         fail("Check did not complete");
     }
+    private static void swipe(View view,int from,int to,int end){
+        long start=android.os.SystemClock.uptimeMillis();
+        for(int i=0;i<=5;i++){
+            MotionEvent event=MotionEvent.obtain(start,start+16*i,i==0?MotionEvent.ACTION_DOWN:i==5?end:MotionEvent.ACTION_MOVE,180,from+(to-from)*Math.min(i,4)/4f,0);
+            view.dispatchTouchEvent(event);event.recycle();
+        }
+    }
+    private static void refreshPreview(Home h,View page,String key)throws Exception{
+        View scroll=(View)page.getParent();
+        int w=h.dp(h.getResources().getConfiguration().screenWidthDp),height=h.dp(h.getResources().getConfiguration().screenHeightDp);
+        measure(scroll,w,height);
+        long start=android.os.SystemClock.uptimeMillis();
+        int[] actions={MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP};
+        for(int i=0;i<3;i++){
+            MotionEvent ev=MotionEvent.obtain(start,start+i*32,actions[i],w/2,h.dp(i==0?66:185),0);
+            scroll.dispatchTouchEvent(ev);ev.recycle();
+            if(i==1){
+                assertTrue(page.getTranslationY()>=h.dp(50));
+                Bitmap b=Bitmap.createBitmap(w,height,Bitmap.Config.ARGB_8888);
+                scroll.draw(new Canvas(b));
+                try(OutputStream out=new FileOutputStream("ui340-"+key+"pull.png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
+                b.recycle();
+            }
+        }
+        measure(page,w,0);
+    }
+    @Test public void pullRefreshGesture(){
+        prepare(false);
+        try(var ctl=Robolectric.buildActivity(Home.class).setup()){
+            Home h=ctl.get();
+            View page=home(h);RefreshScroll scroll=(RefreshScroll)page.getParent();
+            measure(scroll,h.dp(400),h.dp(480));
+            View old=((ViewGroup)page).getChildAt(0);
+            swipe(scroll,100,145,MotionEvent.ACTION_UP);
+            assertSame(old,((ViewGroup)page).getChildAt(0));
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(500,java.util.concurrent.TimeUnit.MILLISECONDS);
+            swipe(scroll,100,500,MotionEvent.ACTION_CANCEL);
+            assertSame(old,((ViewGroup)page).getChildAt(0));
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(500,java.util.concurrent.TimeUnit.MILLISECONDS);
+            swipe(scroll,100,510,MotionEvent.ACTION_UP);
+            assertNotSame(old,((ViewGroup)page).getChildAt(0));
+            assertTrue(scroll.performAccessibilityAction(R.id.refresh_home,null));
+            assertNull(Shadows.shadowOf(h).getNextStoppedService());
+        }
+    }
     @Test public void connectionFindings(){
         ConnectionCheck c=sampleCheck();
         assertTrue(c.findings().isEmpty());assertFalse(c.blocked());
@@ -302,6 +347,9 @@ public class PanelTest {
                 click(page,h.getString(R.string.msg_diagnostics));text(root(dialog()),h.getString(R.string.prep_both));
                 text(root(dialog()),"http://127.0.0.1").setText("http://192.168.1.66:8787");
                 shot(h,key+"linked",true);dialog().dismiss();
+                refreshPreview(h,page,key);
+                assertSame(s,LanService.active);text(page,s.code.substring(0,3)+" "+s.code.substring(3)).setText("382 617");
+                text(page,"http://127.0.0.1").setText(h.getString(R.string.msg_backup)+"http://192.168.1.66:8787");
                 assertEquals(expected,position(page,text(page,h.getString(R.string.msg_stop_sharing))));
                 assertNull(find(page,h.getString(R.string.msg_start_sharing)));
                 click(page,h.getString(R.string.msg_devices));shot(h,key+"devices",true);dialog().dismiss();

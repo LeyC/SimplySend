@@ -76,7 +76,10 @@ function loadLinks(){
 }
 function starState(){
  const pinned=indexFor(route())>=0;
- $('star').textContent=pinned?'★':'☆';$('star').title=pinned?uiText('从快捷访问移除'):uiText('添加到快捷访问');
+ const star=$('star');
+ star.title=pinned?uiText('从快捷访问移除'):uiText('添加到快捷访问');
+ star.setAttribute('aria-pressed',String(pinned));
+ star.replaceChildren(el('span','',pinned?'★':'☆'),document.createTextNode(star.title));
 }
 let saving=false;
 async function saveLinks(links){
@@ -197,7 +200,7 @@ function showDirectory(dir){
  if(path.length===1)roots=items;
  $('title').textContent=uiText('手机文件');$('search').placeholder=uiText('筛选当前目录');
  $('back').disabled=path.length===1;$('star').hidden=path.length===1;
- loadLinks();starState();
+ loadLinks();starState();syncTree(dir);
  $('capacity').hidden=!dir.total;
  if(dir.total){$('usage').value=100-100*dir.free/dir.total;$('space').textContent=size(dir.free)+uiText(' 可用 / ')+size(dir.total);}
  sidebar();
@@ -255,8 +258,8 @@ function paint(){
  if(working){$('actions').append(el('strong','',uiText('任务执行中…')));return;}
  if(n){
    listExtras(list);
-   if(n===1)$('actions').append(button(uiText('属性'),()=>properties(list[0])));
-   if(isDual()&&!info?.readonly)$('actions').append(button(isRight?uiText('复制到左侧'):uiText('复制到右侧'),()=>toOther('copy')),button(isRight?uiText('移动到左侧'):uiText('移动到右侧'),()=>toOther('move')));
+   if(n===1)$('actions').append(button(list[0].dir?uiText('属性与大小'):uiText('属性'),()=>properties(list[0])));
+
    $('actions').append(el('strong','',uiText('已选 ')+uiText.count(n,' 项')),button(uiText('下载'),batchDownload),...(info?.readonly?[]:[button(uiText('复制'),()=>stash('copy'))]));
    if(list.every(f=>f.mutable)){
      $('actions').append(button(uiText('移动'),()=>stash('move')));
@@ -279,7 +282,7 @@ function stash(op){
 }
 async function edits(files,op,args={}){
  if(working||busy)throw Error(uiText('请等待当前任务结束'));
- folderSizes.clear();
+ folderSizes.clear();invalidateTree();
  beginUndo(op);working=true;paint();let done=0;
  try{
   for(const f of files){
@@ -315,7 +318,7 @@ function moreMenu(f,e){
  if(!selection.has(f.id)){selection.clear();selection.add(f.id);paint();}
  const m=$('menu');m.replaceChildren(button(f.dir?uiText('打开目录'):uiText('预览'),()=>openItem(f)));
  fileMenu(m,f);
- if(f.dir)m.append(button(uiText('统计大小'),()=>analyze([...(f.parents||path),f])));
+ if(f.dir&&selected().length!==1)m.append(button(uiText('属性与大小'),()=>properties(f)));
  if(f.dir&&!info?.readonly){
   const names=(f.parents||path).slice(1).map(d=>d.name).concat(f.name);
   m.append(button(indexFor(names)<0?uiText('添加到快捷访问'):uiText('移出快捷访问'),()=>pin(names)));
@@ -362,9 +365,8 @@ function draw(){
    const get=button('',e=>{e.stopPropagation();download(f.id,f.dir);},'plain');get.title=uiText('下载 ')+f.name;get.append(icon('down'));
    const dots=button('•••',e=>moreMenu(f,e),'plain');dots.title=uiText('更多操作');
    controls.append(get,dots);
-   const amount=el(f.dir?'button':'span',f.dir?'bytes plain':'bytes',f.dir&&f.size<0?uiText('计算'):size(f.size));
-   if(f.dir)amount.onclick=e=>{e.stopPropagation();analyze([...(f.parents||path),f]).catch(fail);};
-   enableDrag(name,f);
+   const amount=el(f.dir?'button':'span',f.dir?'bytes plain':'bytes',f.dir&&f.size<0?uiText('属性与大小'):size(f.size));
+   if(f.dir){amount.title=uiText('属性与大小');amount.onclick=e=>{e.stopPropagation();properties(f).catch(fail);};}
    row.append(check,name,amount,el('span','when',fmt(f.time)),controls);rows.append(row);
  }
  $('rows').replaceChildren(rows);paint();
@@ -568,8 +570,8 @@ function preferences(){
  const theme=el('select'),mode=el('select');
  for(const [s,v] of [[uiText('跟随系统'),'auto'],[uiText('浅色'),'light'],[uiText('深色'),'dark']])theme.add(new Option(s,v));
  for(const [s,v] of [[uiText('保留两份'),'keep'],[uiText('跳过同名文件'),'skip'],[uiText('替换并将原文件移入回收站'),'replace']])mode.add(new Option(s,v));
- theme.value=localStorage.theme||'auto';mode.value=policy();
- theme.onchange=()=>{localStorage.theme=theme.value;document.body.dataset.theme=theme.value;applyOptions();};
+ theme.id='prefTheme';theme.value=document.body.dataset.theme;mode.value=policy();
+ theme.onchange=()=>appearance.choose(theme.value);
  mode.onchange=()=>localStorage.policy=mode.value;
  panel(uiText('偏好与连接'),el('b','',uiText('界面主题')),theme,el('b','',uiText('同名上传策略')),mode,extraPreferences(),
  el('p','',location.origin+' · '+(secure?uiText('HTTPS 加密传输'):uiText('HTTP 明文传输'))),
@@ -577,7 +579,7 @@ function preferences(){
  el('p','',uiText('快捷键　Ctrl+A 全选，Ctrl+C / X 复制或移动，Ctrl+V 粘贴，F2 重命名，Delete 移入回收站。')),
  button(uiText('在此设备忘记免配对凭据'),()=>{localStorage.removeItem('trusted');toast(uiText('已清除此浏览器的免配对凭据'));}));
 }
-document.body.dataset.theme=localStorage.theme||'auto';
+
 if(secure){$('remember').hidden=false;$('foot').textContent=uiText('HTTPS 加密传输 · 请核对手机证书指纹 · 使用后请停止共享');}
 async function connect(){
  info=await api("/info");rememberDevice();
@@ -631,12 +633,12 @@ async function extract(entry,base,files){
   if(!n)files.push({name:entry.name,webkitRelativePath:base+entry.name,emptyDir:true,size:0});
  }
 }
-window.ondragover=e=>{e.preventDefault();if(key&&writable)document.body.classList.add('drag');};
+window.ondragover=e=>{e.preventDefault();if(key&&writable&&e.dataTransfer.types.includes('Files'))document.body.classList.add('drag');};
 window.ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove('drag');};
 window.ondrop=async e=>{
  e.preventDefault();document.body.classList.remove('drag');
  try{
-  if(e.dataTransfer.types.includes('application/x-nearbox')){await receiveDrop(e);return;}
+  if(!e.dataTransfer.types.includes('Files'))return;
   const roots=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean),files=[];
   if(roots.some(d=>d.isDirectory)){for(const item of roots)await extract(item,'',files);}
   else files.push(...e.dataTransfer.files);
@@ -849,11 +851,6 @@ async function syncFiles(start,target,two){
   folderSizes.clear();toast(status.textContent);await openPath(start);
  }
 }
-
-const night=matchMedia('(prefers-color-scheme:dark)');
-function themeChanged(){document.body.classList.toggle('night',document.body.dataset.theme==='auto'&&night.matches);if(typeof applyOptions==='function')applyOptions();}
-themeChanged();night.onchange=themeChanged;
-new MutationObserver(themeChanged).observe(document.body,{attributes:true,attributeFilter:['data-theme']});
 
 
 

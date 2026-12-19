@@ -29,7 +29,7 @@ const api=(route,h={},body='')=>page.evaluate(([r,h,b])=>api(r,h,b),[route,h,bod
  await page.screenshot({path:'pc3.png'});
  await page.keyboard.press('Alt+]');await page.waitForFunction(()=>current().name==='DCIM');
  await click('#tabs .tab button');await row('露营清单').waitFor();
- await page.getByText('目录树',{exact:true}).click();await page.locator('.tree button').first().waitFor();await click('#closePanel');
+ await page.getByText('目录树',{exact:true}).click();await page.locator('#tree .selected').filter({hasText:'Documents'}).waitFor();assert(!await page.isVisible('#panel'));await click('#showQuick');
  await page.locator('#tabs [title="列表与显示设置"]').click();
  await page.locator('#panelBody label').first().locator('input').check();await click('#closePanel');await row('.test').waitFor();
  console.log('Tabs, middle click, restored paths, keyboard, tree and hidden items OK');

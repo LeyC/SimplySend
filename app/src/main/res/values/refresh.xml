@@ -1,0 +1,7 @@
+<resources>
+    <item type="id" name="refresh_home"/>
+    <string name="pull_action">Refresh home</string>
+    <string name="pull_start">↓  Pull to refresh</string>
+    <string name="pull_release">↑  Release to refresh</string>
+    <string name="pull_done">✓  Refreshed</string>
+</resources>

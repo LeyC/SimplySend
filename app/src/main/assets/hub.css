@@ -11,7 +11,7 @@
 .tab.current button:first-child{color:var(--accent)}
 .tab button:first-child{max-width:170px;display:block;overflow:hidden;text-overflow:ellipsis}
 .tabEnd{margin-left:auto;gap:0;min-width:max-content;position:sticky;right:0;background:var(--soft)}
-.tabEnd button:first-child{font-size:19px;padding-block:5px}
+
 #panel .deviceFields{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px 20px;align-items:center}
 .deviceFields input,.deviceFields select{padding:10px 14px;width:100%;min-width:0;background:var(--raised);border:1px solid var(--line);color:var(--ink);border-radius:10px;font:inherit}
 #panelBody .inline select{width:auto;font-size:14px;margin-left:6px}
@@ -31,14 +31,14 @@
 .statePill{padding:3px 9px;border-radius:20px;color:#9a521c;background:#fff2d8;font-size:12px;white-space:nowrap}
 .statePill.live{color:#087561;background:#d9f6eb}
 .deviceCard .controls button:disabled{opacity:.65}
-.conflicts,.entries,.tree{overflow:auto;max-height:46vh}
+.conflicts,.entries{overflow:auto;max-height:46vh}
 .entries .inline,.conflict{padding:10px 4px;border-bottom:1px solid var(--line);justify-content:space-between;overflow-wrap:anywhere}
 .entries .inline>span{flex:1}
 .entries .inline input,#panelBody .inline input{width:17px;height:17px;flex:none}
 .entries .plain{font-weight:600}
-.tree .branch{margin-left:16px;padding-left:9px;border-left:1px solid var(--line)}
-.tree .inline{padding:4px;gap:4px}
-.tree svg{width:25px;height:25px}
+
+
+
 #rows .altIcon{fill:none;stroke:#dd9714;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .inline .parallel{width:auto}
 #actions{flex-wrap:wrap}
@@ -46,9 +46,9 @@
 #menu button{font-size:13px;padding:7px}
 .nodates .row .when,.nodates [data-sort=time],.nosizes .row .bytes,.nosizes [data-sort=size]{display:none!important}
 @media(min-width:1151px){
- body.nodates:not(.dual) .row{grid-template-columns:22px minmax(100px,1fr) var(--col-size,125px) 86px}
- body.nosizes:not(.dual):not(.nodates) .row{grid-template-columns:22px minmax(100px,1fr) var(--col-time,190px) 86px}
- body.nosizes.nodates .row,body.dual.nosizes .row{grid-template-columns:22px minmax(100px,1fr) 86px}
+ body.nodates .row{grid-template-columns:22px minmax(100px,1fr) var(--col-size,125px) 86px}
+ body.nosizes:not(.nodates) .row{grid-template-columns:22px minmax(100px,1fr) var(--col-time,190px) 86px}
+ body.nosizes.nodates .row{grid-template-columns:22px minmax(100px,1fr) 86px}
 }
 @media(max-width:1150px){
  body.nosizes .row{grid-template-columns:20px minmax(76px,1fr) 76px}
@@ -66,7 +66,7 @@
  header .bar{height:auto;min-height:66px;padding:8px 0}
  #online button{font-size:12px;padding:6px 5px}
  .logo{min-width:max-content}
- #online #exit{margin-left:0}
+ 
  #panel .deviceFields{grid-template-columns:100%}
 }
 .centerLive{display:flex;gap:9px;align-items:center;background:var(--tint);color:var(--accent);border-radius:14px;padding:15px 18px;font-size:14px;flex-wrap:wrap}
@@ -76,3 +76,69 @@
 .deviceCard .receipt.pending{color:var(--muted)}
 .deviceCopy,.centerLive{min-width:0}
 #panelBody>.controls{flex-wrap:wrap}
+/* A shared sidebar for shortcuts and the folder hierarchy. */
+aside{scrollbar-width:thin;overscroll-behavior:contain;padding:0 12px 12px}
+.sideModes{position:sticky;top:0;z-index:1;display:flex;gap:4px;background:var(--paper);padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.sideModes button{flex:1;justify-content:center;color:var(--muted);font-weight:600;white-space:nowrap;padding:9px 3px;border-radius:9px;font-size:14px}
+.sideModes button[aria-pressed=true],.treeRow.selected{background:var(--tint);color:var(--accent)}
+.treeBar{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
+.treeBar button{font-size:13px;width:auto;padding:6px 8px;color:var(--muted)}
+.tree{overflow:auto;max-height:calc(100dvh - 268px);min-height:110px;scrollbar-width:thin;overscroll-behavior:contain}
+.treeRow{display:flex;align-items:center;gap:0;min-height:38px;padding-left:calc(var(--depth) * 12px);border-radius:10px}
+.treeRow:hover{background:var(--raised)}
+.treeRow:hover.selected{background:var(--tint)}
+.treeRow button{color:inherit;padding:6px 1px;border-radius:6px;font-size:14px;min-height:32px}
+.treeRow .visitFolder{flex:1;gap:6px;min-width:0}
+.treeRow .visitFolder svg{width:21px;height:21px;stroke:none}
+.treeRow .visitFolder span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.treeRow .toggleBranch,.treeRow .branchTab{width:25px;font-size:19px;color:var(--muted);justify-content:center}
+.treeRow .branchTab{font-size:16px;color:var(--accent);opacity:.68}
+.treeRow:hover .branchTab,.branchTab:focus-visible{opacity:1}
+.treeHint{font-size:12px;color:var(--muted);margin:1px 0 7px 30px}
+.tabEnd{gap:5px;padding-left:8px;box-shadow:-6px 0 8px var(--soft)}
+.tabEnd .addTab{font-size:14px;color:var(--accent);padding:7px 12px;border-radius:9px;background:var(--paper);border:1px solid var(--line)}
+.tabEnd .addTab:hover{background:var(--tint)}
+.heading{align-items:center;margin:0 0 14px}
+.pathline{margin:0 0 18px;gap:14px;flex-wrap:wrap}
+.navActions{display:flex;gap:5px}
+.navActions button,#star{font-size:13px;padding:7px 10px;line-height:1.5;gap:5px;white-space:nowrap;border-radius:9px;font-weight:550}
+.navActions svg{width:16px;height:16px}
+.navActions button:disabled{cursor:default;opacity:.58}
+#star{color:var(--accent)}
+#star span{font-size:18px;line-height:1;color:#cd8807}
+#star[aria-pressed=true]{background:var(--tint)}
+#crumb{flex:1;overflow-wrap:anywhere;gap:5px;min-width:120px}
+#crumb button{min-width:0;max-width:100%;font-weight:550;border-radius:5px;padding:3px}
+#crumb button:last-child{color:var(--ink)}
+#crumb button:hover{color:var(--accent);background:var(--tint)}
+.tools,.tools .controls,.heading .controls{flex-wrap:wrap}
+.tools,.tools .controls{row-gap:9px}
+.tools .controls{max-width:100%;min-width:0}
+.tools .controls button{white-space:nowrap}
+#rows button.bytes{overflow-wrap:anywhere;max-width:100%;text-align:left}
+@media(max-width:1150px){
+ .pathline{gap:9px}
+ .tools .controls{gap:6px}
+ .search input{width:130px}
+}
+@media(max-width:800px){
+ aside{display:block;padding:0 9px 8px;max-height:none;overflow:visible}
+ aside>div{display:block}
+ .sideModes{position:static;padding:7px 0;margin-bottom:5px}
+ #quickSide{display:flex;overflow:auto;gap:6px;scrollbar-width:thin}
+ #quickSide>div:not(.group){display:flex;flex-shrink:0;align-items:center}
+ #quickSide button,#quickSide #manageQuick{width:auto;white-space:nowrap;flex:none}
+ .tree{max-height:35vh}
+ .heading .controls{flex-shrink:1}
+ .tools .controls{flex-basis:100%}
+ .tools .search{flex:1;min-width:115px;max-width:none}
+ .tools .search input{width:100%}
+ #crumb{order:3;flex-basis:100%}
+ #star{margin-left:auto}
+}
+@media(max-width:500px){
+ #star{margin-left:0}
+ .navActions button,#star{padding:7px 8px}
+ .tools .controls button{font-size:12px}
+ .row .rowButtons button{font-size:13px;padding-inline:2px}
+}

@@ -11,7 +11,7 @@ header .bar{height:78px;color:var(--muted)}
 .logo svg{width:39px;height:39px}
 .dot{width:8px;height:8px;border-radius:50%;background:#14af80;margin-right:10px;box-shadow:0 0 0 4px #e2f8f1}
 #online{font-size:14px}
-#exit{margin-left:20px;border-left:1px solid var(--line);border-radius:0;padding:0 0 0 20px}
+
 button,input{color:inherit;font:inherit}
 button,.search,input{border:1px solid #d7dfec;border-radius:11px;background:white;padding:10px 17px}
 button{cursor:pointer;gap:9px;justify-content:center;font-weight:600;transition:background .15s,color .15s}
@@ -80,4 +80,4 @@ header .bar{height:64px}.row{grid-template-columns:minmax(0,1fr) 75px 44px;paddi
 .name{gap:7px;font-size:14px}.row .plain:last-child{font-size:0;gap:0}.head span{font-size:13px}
 }
 .row button:last-child{white-space:nowrap;gap:5px;padding:5px 2px}.row .name.plain{padding:0;color:var(--ink)}.row .name.plain:hover{color:var(--blue)}
-#more{margin:14px auto}#shortcut{margin-left:16px}@media(max-width:520px){#shortcut{font-size:12px;margin-left:4px}#exit{padding-left:8px;margin-left:4px}.logo{font-size:18px;gap:5px}#online{font-size:12px}}
+#more{margin:14px auto}#shortcut{margin-left:16px}@media(max-width:520px){#shortcut{font-size:12px;margin-left:4px}.logo{font-size:18px;gap:5px}#online{font-size:12px}}

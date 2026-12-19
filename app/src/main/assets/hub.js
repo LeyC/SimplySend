@@ -173,7 +173,7 @@ function deviceCenter(){
 
 let tabs=[],tabIndex=0,restoring=false,undoBatch=[];
 const area=k=>'nb3:'+scope+':'+k;
-const tabKey=()=>area(isRight?'tabsR':'tabsL');
+const tabKey=()=>area('tabsL');
 const recent=k=>jsonRead(area(k),[]);
 function prependRecent(k,a,max=32){
  const data=recent(k).filter(x=>!same(x,a));data.unshift(a);localStorage[area(k)]=JSON.stringify(data.slice(0,max));
@@ -197,10 +197,16 @@ function drawTabs(){
   };
   root.append(row);
  }
- const add=button('＋',()=>newTab([]),'plain');add.title=uiText('新建标签 · Alt+T');
- const tree=button(uiText('目录树'),treePanel,'plain');tree.title=uiText('浏览目录树');
+ const add=button('＋ '+uiText('新建标签'),()=>newTab([]),'addTab');add.title=uiText('新建标签 · Alt+T');
  const more=button('•••',viewMenu,'plain');more.title=uiText('列表与显示设置');
- const end=el('div','tabEnd');end.append(add,tree,more);root.append(end);
+ const end=el('div','tabEnd');end.append(add,more);root.append(end);
+ const currentTab=root.querySelector('.current');
+ if(currentTab)requestAnimationFrame(()=>{
+   if(!currentTab.isConnected)return;
+   const a=currentTab.getBoundingClientRect(),b=root.getBoundingClientRect();
+   if(a.left<b.left)root.scrollLeft+=a.left-b.left;
+   else if(a.right>b.right-end.offsetWidth)root.scrollLeft+=a.right-b.right+end.offsetWidth+5;
+ });
  if(localStorage.rememberDir==='off')localStorage.removeItem(tabKey());
  if(!restoring&&tabs.length&&localStorage.rememberDir!=='off')localStorage[tabKey()]=JSON.stringify({index:tabIndex,paths:tabs.map(t=>t.names)});
 }
@@ -236,8 +242,8 @@ async function switchTab(index,save=true){
  $('search').value=tab.query||'';draw();
  requestAnimationFrame(()=>{scrollBox().scrollTop=tab.y||0;});
 }
-function newTab(names){
- if(tabs.length>=24)throw Error(uiText('每个窗口最多 24 个标签'));
+async function newTab(names){
+ if(tabs.length>=24){toast(uiText('最多打开 24 个标签'));return;}
  tabs.push({names});return switchTab(tabs.length-1);
 }
 async function closeTab(i=tabIndex){
@@ -247,23 +253,97 @@ async function closeTab(i=tabIndex){
  if(i===tabIndex)await switchTab(Math.min(i,tabs.length-1),false);
  else{if(i<tabIndex)tabIndex--;drawTabs();}
 }
-async function treePanel(){
- const tree=el('div','tree');
- async function expand(parent,p){
-  const folder=p.at(-1),response=await api('/list',idOf(folder));parent.replaceChildren();
-  for(const f of response.items.filter(f=>f.dir&&(localStorage.hidden==='yes'||!f.name.startsWith('.'))).sort((a,b)=>byName.compare(a.name,b.name))){
-    const kids=el('div','branch'),node=el('div','inline'),next=[...p,f];
-    const toggle=button('›',async()=>{
-     if(kids.childElementCount){kids.replaceChildren();toggle.textContent='›';return;}
-     await expand(kids,next);toggle.textContent='⌄';
-    },'plain');
-    node.append(toggle,icon('folder'),button(f.name,()=>{$('panel').close();openPath(next);},'plain'),button('＋',()=>{$('panel').close();newTab(next.slice(1).map(x=>x.name));},'plain'));
-    parent.append(node,kids);
-  }
-  if(!parent.childElementCount)parent.append(el('small','',uiText('没有子目录')));
+// Lazily fetch only expanded branches. Each share owns its own folder IDs.
+const expanded=new Set(['root']),branches=new Map();
+let treeEpoch=0;
+function invalidateTree(){
+ treeEpoch++;branches.clear();
+}
+function resetTree(){
+ invalidateTree();expanded.clear();expanded.add('root');
+ $('tree').replaceChildren();
+}
+function treeMode(show){
+ $('showTree').setAttribute('aria-pressed',String(show));
+ $('showQuick').setAttribute('aria-pressed',String(!show));
+ $('quickSide').hidden=show;$('treeSide').hidden=!show;
+ document.querySelector('aside').scrollTop=0;
+ if(show)revealTree();else treeEpoch++;
+}
+$('showQuick').onclick=()=>treeMode(false);
+$('showTree').onclick=()=>treeMode(true);
+$('reloadTree').onclick=()=>{invalidateTree();revealTree();};
+$('collapseTree').onclick=()=>{expanded.clear();expanded.add('root');drawTree();};
+function cacheBranch(id,children){
+ branches.set(id,children.filter(f=>f.dir).sort((a,b)=>byName.compare(a.name,b.name)));
+}
+function syncTree(dir){
+ cacheBranch(current().id,dir.items);
+ if(!$('treeSide').hidden)revealTree();
+}
+function revealTree(){
+ for(const d of path)expanded.add(d.id);
+ drawTree(true);
+}
+function drawTree(follow=false){
+ if($('treeSide').hidden||!key)return;
+ const epoch=++treeEpoch,tree=$('tree');
+ const jump=node=>{
+   if(!follow||node.dataset.folder!==current().id)return;
+   requestAnimationFrame(()=>{
+     if(!node.isConnected)return;
+     const frame=tree.getBoundingClientRect(),box=node.getBoundingClientRect();
+     if(box.top<frame.top||box.bottom>frame.bottom)tree.scrollTop+=(box.top-frame.top)-frame.height/2;
+   });
+ };
+ function branch(target,chain){
+  const dir=chain.at(-1),open=expanded.has(dir.id),here=dir.id===current().id;
+  const item=el('div','treeRow'+(here?' selected':''));
+  item.dataset.folder=dir.id;
+  item.style.setProperty('--depth',Math.min(chain.length-1,6));
+  const toggle=button(open?'⌄':'›',()=>{
+    if(open)expanded.delete(dir.id);else expanded.add(dir.id);
+    drawTree();
+    const replacement=Array.from(tree.querySelectorAll('.treeRow')).find(r=>r.dataset.folder===dir.id);
+    replacement?.firstChild.focus({preventScroll:true});
+  },'toggleBranch');
+  toggle.setAttribute('aria-expanded',String(open));
+  toggle.title=uiText(open?'收起目录':'展开目录')+' · '+dir.name;
+  toggle.setAttribute('aria-label',toggle.title);
+  const names=chain.slice(1).map(f=>f.name);
+  const visit=button('',e=>e.ctrlKey||e.metaKey?newTab(names):openPath(chain.slice()),'visitFolder');
+  visit.append(icon('folder'),el('span','',dir.name));visit.title=navLabel(chain);
+  if(here)visit.setAttribute('aria-current','location');
+  visit.onauxclick=e=>{if(e.button===1){e.preventDefault();newTab(names).catch(fail);}};
+  const add=button('＋',()=>newTab(names),'branchTab');
+  add.title=uiText('在新标签中打开')+' · '+dir.name;add.setAttribute('aria-label',add.title);
+  item.append(toggle,visit,add);target.append(item);jump(item);
+  if(!open)return;
+  const appendChildren=(parent,children)=>{
+   let n=0;
+   for(const f of children){
+    if(localStorage.hidden!=='yes'&&f.name.startsWith('.')&&!path.some(d=>d.id===f.id))continue;
+    if(chain.some(d=>d.id===f.id))continue;
+    branch(parent,[...chain,f]);n++;
+   }
+   if(!n)parent.append(el('small','treeHint',uiText('没有子目录')));
+  };
+  if(branches.has(dir.id)){appendChildren(target,branches.get(dir.id));return;}
+  const pending=el('div','treeHint',uiText('加载目录中…'));target.append(pending);
+  api('/list',idOf(dir)).then(data=>{
+   if(epoch!==treeEpoch||!pending.isConnected)return;
+   cacheBranch(dir.id,data.items);
+   const child=document.createDocumentFragment();
+   appendChildren(child,branches.get(dir.id));pending.replaceWith(child);
+  }).catch(e=>{
+   if(epoch!==treeEpoch||!pending.isConnected)return;
+   const retry=button(uiText('重试加载目录'),()=>drawTree());
+   retry.title=e.message;pending.replaceChildren(retry);
+  });
  }
- panel(uiText('目录树'),el('p','',uiText('点箭头展开，点名称进入，点 ＋ 在新标签打开。')),tree);
- await expand(tree,[path[0]]);
+ const nodes=document.createDocumentFragment();
+ branch(nodes,[path[0]]);
+ tree.replaceChildren(nodes);
 }
 function archiveFile(f){return f&&!f.dir&&/\.(zip|7z)$/i.test(f.name);}
 function listExtras(list){
@@ -326,7 +406,7 @@ async function undoLast(){
    if(item.after)await relocateLinks(item.after,item.before);
   }
   toast(uiText('已撤销'));
- }finally{working=false;await refreshAfterEdit();if(isDual())await otherPane()?.refreshAfterEdit?.();}
+ }finally{working=false;await refreshAfterEdit();}
 }
 
 function metaPath(f){return (f.parents||path).slice(1).map(x=>x.name).concat(f.name);}
@@ -355,7 +435,7 @@ function library(k='recent'){
  });
  panel(uiText('最近与收藏'),switches,rows,button(uiText('清空当前列表'),()=>{if(confirm(uiText('清空当前列表？原文件保留。'))){localStorage.removeItem(area(k));library(k);}}));
 }
-function appearance(f){
+function folderAppearance(f){
  const colors=[uiText('默认'),uiText('橙黄'),uiText('蓝色'),uiText('青绿'),uiText('莓红'),uiText('紫色')];
  const line=el('div','controls'),name=area('color:'+JSON.stringify(metaPath(f)));
  for(const [i,c]of colors.entries())line.append(button(c,()=>{localStorage[name]=String(i);$('panel').close();draw();}));
@@ -379,7 +459,7 @@ async function copyLocation(f){
  catch{const a=el('textarea');a.value=text;panel(uiText('复制共享路径'),a,el('small','',uiText('按 Ctrl+C 复制')));a.focus();a.select();}
 }
 function fileMenu(m,f){
- if(f.dir)m.append(button(uiText('在新标签打开'),()=>newTab(metaPath(f))),button(uiText('文件夹颜色与图标'),()=>appearance(f)));
+ if(f.dir)m.append(button(uiText('在新标签打开'),()=>newTab(metaPath(f))),button(uiText('文件夹颜色与图标'),()=>folderAppearance(f)));
  else{
   const names=metaPath(f),index=recent('favorites').findIndex(x=>same(x,names));
   m.append(button(index<0?uiText('收藏文件'):uiText('取消收藏'),()=>{
@@ -391,7 +471,7 @@ function fileMenu(m,f){
 }
 function optionBox(k,label,def=false){
  const row=el('label','inline'),cb=el('input');cb.type='checkbox';cb.checked=def?localStorage[k]!=='no':localStorage[k]==='yes';
- cb.onchange=()=>{localStorage[k]=cb.checked?'yes':'no';applyOptions();draw();};
+ cb.onchange=()=>{localStorage[k]=cb.checked?'yes':'no';applyOptions();draw();if(k==='hidden')drawTree();};
  row.append(cb,document.createTextNode(label));return row;
 }
 function viewMenu(){
@@ -408,7 +488,7 @@ function applyOptions(){
   else document.body.style.removeProperty('--accent');
  }
 }
-const prefKeys=['theme','accent','beep','parallel','grid','colsize','coltime','thumb','sizes','dates','hidden','rememberDir','dual','saveZip'];
+const prefKeys=['theme','accent','beep','parallel','grid','colsize','coltime','thumb','sizes','dates','hidden','rememberDir','saveZip'];
 function customPrefs(){
  const group=el('div','controls'),c=el('select');
  for(const [key,value]of [['#285be8',uiText('海蓝')],['#007e6b',uiText('松绿')],['#7145cf',uiText('紫罗兰')],['#b34649',uiText('赤陶')]])c.add(new Option(value,key));
@@ -433,7 +513,7 @@ function customPrefs(){
      if(busy||working){toast(uiText('请先完成传输'));return;}
      if(!confirm(uiText('将替换浏览器显示偏好和设备地址，不包含配对凭据。请确认文件来自自己。')))return;
      for(const k of prefKeys)if(typeof d.settings[k]==='string'&&d.settings[k].length<50)localStorage[k]=d.settings[k];
-     saveDevices(d.devices);applyOptions();toast(uiText('已导入，刷新网页后全部生效'));
+     saveDevices(d.devices);appearance.sync();drawTree();toast(uiText('已导入，刷新网页后全部生效'));
     }catch{toast(uiText('无法导入这个文件'));}
    };input.click();
  }));
@@ -446,8 +526,8 @@ document.addEventListener('keydown',e=>{
  else if(e.altKey)fn={t:()=>newTab([]),w:()=>closeTab(),']':()=>switchTab((tabIndex+1)%tabs.length)}[e.key.toLowerCase()];
  if(fn){e.preventDefault();Promise.resolve().then(fn).catch(fail);}
 });
-window.addEventListener('storage',e=>{if(prefKeys.includes(e.key)){applyOptions();draw();}});
+window.addEventListener('storage',e=>{if(prefKeys.includes(e.key)&&e.key!=='theme'){applyOptions();if(key){draw();if(e.key==='hidden')drawTree();}}});
 $('devices').onclick=$('otherDevices').onclick=deviceCenter;
-window.languageBusy=()=>busy||working||saving||tasks.some(j=>!terminal(j)||j.comparing);
+window.languageBusy=()=>busy||working||saving||!!currentScan||tasks.some(j=>!terminal(j)||j.comparing);
 applyOptions();
 boot();

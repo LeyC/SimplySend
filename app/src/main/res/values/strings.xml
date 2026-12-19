@@ -151,7 +151,7 @@
     <string name="msg_only_the_selected_folder_and_its">"Only the selected folder and its subfolders are shared. You can also share all accessible storage."</string>
     <string name="msg_https_is_on_verify_the_certificate">"HTTPS is on. Verify the certificate fingerprint before pairing."</string>
     <string name="msg_http_is_unencrypted_use_only_on">"HTTP is unencrypted. Use only on a trusted network or turn on HTTPS in Sharing settings."</string>
-    <string name="msg_simply_send_3_1_for_a">"Simply Send 3.3.0   ·   For a 502 error, bypass the proxy for .local or use the IP address."</string>
+    <string name="msg_simply_send_3_1_for_a">"Simply Send 3.4.0   ·   For a 502 error, bypass the proxy for .local or use the IP address."</string>
     <string name="msg_android_device">"Android device"</string>
     <string name="msg_local_file_sharing">"Local file sharing"</string>
     <string name="msg_simply_send_sharing_all_accessible_storage">"Simply Send · Sharing all accessible storage"</string>

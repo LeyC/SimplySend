@@ -5,7 +5,7 @@ function parallelBox(){
  const row=el('label','inline',uiText('并发传输数')),ctrl=el('select');ctrl.className='parallel';
  for(let n=1;n<=8;n++)ctrl.add(new Option(uiText.count(n,' 个任务')+({1:uiText(' · 稳定'),3:uiText(' · 均衡'),5:uiText(' · 高速')}[n]||''),n));
  ctrl.value=parallel();
- ctrl.onchange=()=>{localStorage.parallel=ctrl.value;hostWindow.pump();};
+ ctrl.onchange=()=>{localStorage.parallel=ctrl.value;pump();};
  row.append(ctrl);return row;
 }
 async function reviewUploads(files,dest,mode){
@@ -94,7 +94,7 @@ function readyToStart(t){
  return ![...running].some(r=>r.file&&JSON.stringify([r.dest.id,r.parts,r.file.name]).toLowerCase()===dest);
 }
 function pump(){
- if(held||!key||isRight)return;
+ if(held||!key)return;
  if(working){clearTimeout(pump.delay);pump.delay=setTimeout(pump,300);return;}
  let j;
  while(running.size<parallel()&&(j=tasks.find(readyToStart))){
@@ -122,7 +122,7 @@ async function executeTransfer(j,gen){
  }
  if(gen!==generation)return;
  if(j.state===uiText('完成'))try{recordTransfer(j);}catch{}
- if(j.file)folderSizes.clear();
+ if(j.file){folderSizes.clear();invalidateTree();}
  pump();
  if(!busy){
   $('pause').hidden=true;$('cancel').textContent=uiText('收起');$('meter').value=j.state===uiText('完成')?100:0;
@@ -136,7 +136,7 @@ async function executeTransfer(j,gen){
   }
   if(tasks.some(t=>t.file)){
    if(!view&&tasks.some(t=>t.dest?.id===current().id))await openPath(path);
-   if(isDual())await otherPane()?.refreshAfterEdit?.();
+
   }
  }
 }

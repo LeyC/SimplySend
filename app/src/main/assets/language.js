@@ -2,6 +2,25 @@
 // Localize UI literals only. File names, user labels, paths and notes are never translated.
 const uiText=(()=>{
  const translations={
+  "重新统计": "Recalculate",
+  "侧栏导航": "Sidebar",
+  "刷新目录树": "Refresh folder tree",
+  "收起全部": "Collapse all",
+  "新建标签": "New tab",
+  "在新标签中打开": "Open in new tab",
+  "加载目录中…": "Loading folders…",
+  "重试加载目录": "Retry loading folders",
+  "展开目录": "Expand folder",
+  "收起目录": "Collapse folder",
+  "后退 · Alt+←": "Back · Alt+←",
+  "前进 · Alt+→": "Forward · Alt+→",
+  "返回上一级目录": "Go to parent folder",
+  "上一层": "Up",
+  "目录属性": "Folder details",
+  "属性与大小": "Properties and size",
+  "正在统计…": "Calculating…",
+  "可读取部分": "Readable items only",
+  "最多打开 24 个标签": "Up to 24 tabs",
   "联动检测": "Connection check",
   "保持此页打开，手机开启共享后将自动确认连接。": "Keep this page open to verify connectivity when sharing starts.",
   "✓ 双端已确认 · 两个地址": "✓ Confirmed on both devices · Both addresses",
@@ -94,7 +113,7 @@ const uiText=(()=>{
   "简传 · 手机文件管理": "Simply Send · File manager",
   "已连接手机": "Connected",
   "我的设备": "My devices",
-  "双窗口": "Split view",
+
   "传输中心": "Transfers",
   "桌面模式": "Desktop mode",
   "保存快捷方式": "Save shortcut",
@@ -128,7 +147,7 @@ const uiText=(()=>{
   "刷新目录": "Refresh folder",
   "筛选当前列表": "Filter this list",
   "全局搜索": "Search all",
-  "统计大小": "Calculate size",
+
   "切换视图": "Switch view",
   "缩略图": "Thumbnails",
   "缩略图大小": "Thumbnail size",
@@ -138,7 +157,7 @@ const uiText=(()=>{
   "修改时间": "Modified",
   "操作": "Actions",
   "显示更多": "Show more",
-  "右侧文件管理器": "Right file pane",
+
   "仅限可信局域网使用 · HTTP 明文传输 · 使用后请在手机上停止共享": "Trusted networks only · Unencrypted HTTP · Stop sharing on your device when finished",
   "输入文件夹名称": "Folder name",
   "取消": "Cancel",
@@ -209,10 +228,10 @@ const uiText=(()=>{
   "所在目录": "Open location",
   "任务执行中…": "Working…",
   "属性": "Properties",
-  "复制到左侧": "Copy left",
-  "复制到右侧": "Copy right",
-  "移动到左侧": "Move left",
-  "移动到右侧": "Move right",
+
+
+
+
   "已选 ": "Selected ",
   "取消选择": "Deselect",
   "粘贴 ": "Paste ",
@@ -339,12 +358,12 @@ const uiText=(()=>{
   "目录已移动或不可用": "Folder moved or unavailable",
   "拖动调整列宽，双击重置": "Drag to resize. Double-click to reset.",
   "简传 · ": "Simply Send · ",
-  "单窗口": "Single pane",
-  "请在目标窗口打开可写文件夹": "Open a writable folder in the destination pane",
+
+
   "不能将文件夹复制或移动到自身内部": "Cannot move or copy a folder inside itself",
   "所选项目无法移动": "Selection cannot be moved",
-  "另一窗口尚未就绪": "Other pane is not ready",
-  "请拖到另一个窗口": "Drop in the other pane",
+
+
   "位置": "Location",
   "类型": "Type",
   "文件夹": "Folder",
@@ -355,7 +374,7 @@ const uiText=(()=>{
   "权限": "Permissions",
   "可管理": "Editable",
   "只读或受保护": "Read only or protected",
-  "统计文件夹大小": "Calculate folder size",
+
   "计算 SHA-256": "Calculate SHA-256",
   "详细属性": "Properties",
   "安装简传": "Install Simply Send",
@@ -424,7 +443,7 @@ const uiText=(()=>{
   "传输完成时播放提示音": "Play a sound when transfers finish",
   "HTTP 下 256 MB 以上文件交给浏览器下载（不自动校验）": "Use browser downloads for HTTP files over 256 MB (no automatic verification)",
   "HTTPS 下载 ZIP 时先选择保存位置以减少内存占用": "Choose a location first for HTTPS ZIP downloads to reduce memory usage",
-  "空格预览 · 双击空白返回上级 · 拖动表头分隔线调整列宽 · 双窗拖放默认复制，按住 Shift 移动。": "Space previews. Double-click empty space to go up. Drag column dividers to resize. Drag between panes to copy or hold Shift to move.",
+  "空格预览 · 双击空白返回上级 · 拖动表头调整列宽 · 可跨标签复制和移动。": "Press Space to preview. Double-click empty space to go up. Drag column dividers to resize. Copy or move across tabs.",
   "比对图片缩略图 ": "Comparing thumbnails ",
   "并发传输数": "Concurrent transfers",
   " 个任务": " tasks",
@@ -508,13 +527,13 @@ const uiText=(()=>{
   "根目录": "Root",
   "关闭标签": "Close tab",
   "新建标签 · Alt+T": "New tab · Alt+T",
-  "目录树": "Folders",
-  "浏览目录树": "Folder tree",
+  "目录树": "Folder tree",
+
   "列表与显示设置": "View options",
   "标签目录不可用，已回到根目录": "Folder unavailable. Returned to root.",
-  "每个窗口最多 24 个标签": "Up to 24 tabs per pane",
+
   "没有子目录": "No subfolders",
-  "点箭头展开，点名称进入，点 ＋ 在新标签打开。": "Click an arrow to expand, a name to open or ＋ to open in a new tab.",
+
   "查看压缩包": "View archive",
   "压缩为 ZIP": "Create ZIP",
   "归档": "Archive",
@@ -536,7 +555,7 @@ const uiText=(()=>{
   "已保存到 ": "Saved to ",
   "创建压缩包": "Create archive",
   "压缩 ": "Compress ",
-  "当前窗口暂无可撤销操作": "Nothing to undo in this pane",
+  "当前窗口暂无可撤销操作": "Nothing to undo here",
   "请等待操作完成": "Wait for the operation to finish",
   "撤销最近的 ": "Undo the last ",
   " 项操作？复制的副本和新建的空目录会移入回收站。": " operations? Copies and new empty folders will be moved to trash.",
@@ -623,7 +642,7 @@ const uiText=(()=>{
  for(const [label,v] of [[text('跟随系统'),'system'],['简体中文','zh'],['English','en']])control.add(new Option(label,v));
  control.value=pref;
  control.title=(en?'Language · ':'语言 · ')+control.selectedOptions[0].text;
- const locked=()=>window.languageBusy?.()||document.getElementById('rightPane')?.contentWindow?.languageBusy?.();
+ const locked=()=>window.languageBusy?.();
  const handleChange=()=>{
     if(locked()){
       control.value=pref;
@@ -653,4 +672,29 @@ const uiText=(()=>{
  text.history=raw=>en?raw.replace(/^(\d\d-\d\d \d\d:\d\d  )(\S+)(  )(.*)$/gm,(_,at,verb,sep,name)=>
    at+({复制:"Copied",移动:"Moved",重命名:"Renamed",撤销:"Undid",移入回收站:"Moved to trash",清除:"Permanently deleted",还原:"Restored",发送:"Sent",接收:"Received"}[verb]||text(verb))+sep+(verb==='打包下载'?name.replace(/^(\d+) 项$/,'$1 items'):name)):raw;
  return text;
+})();
+
+// Shared by the pairing page, file manager and standalone Device Center.
+const appearance=(()=>{
+ const media=matchMedia('(prefers-color-scheme: dark)');
+ const controls=document.querySelectorAll('#appearance button');
+ function sync(){
+  let mode;
+  try{mode=localStorage.theme;}catch{}
+  if(mode!=='dark'&&mode!=='light')mode='auto';
+  document.body.dataset.theme=mode;
+  document.body.classList.toggle('night',mode==='dark'||mode==='auto'&&media.matches);
+  for(const b of controls)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+  const pref=document.getElementById('prefTheme');if(pref)pref.value=mode;
+  if(typeof applyOptions==='function')applyOptions();
+ }
+ function choose(mode){
+  try{localStorage.theme=mode;}catch{return;}
+  sync();
+ }
+ for(const b of controls)b.onclick=()=>choose(b.dataset.mode);
+ media.addEventListener('change',sync);
+ window.addEventListener('storage',e=>{if(e.key==='theme'||e.key===null)sync();});
+ sync();
+ return {sync,choose};
 })();

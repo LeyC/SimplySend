@@ -2,7 +2,7 @@
 .wrap{width:min(1460px,94%)}
 header .bar{height:70px}
 .version{font-size:12px;color:var(--accent);padding:2px 7px;border-radius:6px;background:var(--tint)}
-#files{display:grid;grid-template-columns:212px minmax(0,1fr);gap:34px;margin:24px 0}
+#files{display:grid;grid-template-columns:clamp(234px,19vw,286px) minmax(0,1fr);gap:26px;margin:24px 0}
 aside{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:13px 12px;align-self:start;position:sticky;top:14px;max-height:calc(100vh - 30px);overflow:auto}
 aside button{width:100%;padding:10px 12px;justify-content:flex-start;font-weight:500;font-size:14px;gap:13px;background:none;border:0;overflow-wrap:anywhere}
 aside button svg{width:18px;height:18px;flex-shrink:0;color:var(--muted)}
@@ -23,8 +23,8 @@ article{min-width:0}.heading{margin:2px 0 16px}.heading h1{font-size:26px;overfl
 .pathline,#actions,.line,.rowButtons{display:flex;align-items:center;gap:6px}
 .pathline{margin-top:6px}
 nav{margin:0;gap:6px;min-width:0;font-size:14px}
-#back,#star{font-size:19px;line-height:1;background:var(--paper);border:1px solid var(--line);width:30px;height:30px}
-#star{color:#d89510}#back:disabled{display:none}
+
+#back:disabled{display:none}
 .tools{margin:17px 0 12px;flex-wrap:wrap;gap:8px}
 .tools strong{font-size:15px}.search{max-width:100%}
 #actions{margin:0 0 10px;flex-wrap:wrap;font-size:14px;padding:10px;border-radius:12px;background:var(--tint)}
@@ -81,7 +81,7 @@ textarea{min-height:110px;resize:vertical}
 .controls.recovery{align-items:center;border-bottom:1px solid #8898ac40;padding-bottom:12px}
 .recovery .recoveryNotice{flex:1 1 220px;margin:0;line-height:1.65}
 .trashLine small.recovered{font-weight:600;color:#148774}
-@media(prefers-color-scheme:dark){.trashLine small.recovered{color:#50b7a6}}
+body.night .trashLine small.recovered{color:#50b7a6}
 .binControls .permanent{background:#bd352e;color:white;border-color:#bd352e;margin-left:auto}
 .line .danger,.binControls .danger{color:#c43a32;border-color:#e99d9a}
 .line .danger:hover,.binControls .danger:not(:disabled):hover{color:white;background:#b5302b}
@@ -91,7 +91,7 @@ textarea{min-height:110px;resize:vertical}
 body.night .danger,body[data-theme=dark] .danger{color:#ffaba7}
 @media(max-width:800px){#manageQuick{flex-shrink:0;width:auto;margin:0}.quickLine>:first-child{flex-basis:100%}}
 body[data-theme=dark] button,body.night button{transition:none}
-body[data-theme=dark] .name,body.night .name,body[data-theme=dark] aside button,body.night aside button{color:var(--ink)}
+body[data-theme=dark] .name,body.night .name{color:var(--ink)}
 body[data-theme=dark] .plain,body.night .plain{color:var(--accent)}
 #err{display:flex;gap:10px;align-items:center}
 body[data-theme=dark]{color-scheme:dark}
@@ -105,7 +105,7 @@ header,.search,button,input,dialog,#pair,.table,#queue,#code{background:var(--pa
 .row{border-color:var(--line)}
 .primary{color:#fff;background:#285be8}.primary:hover{color:white;background:#194acd}
 @media(max-width:1050px){
- #files{grid-template-columns:175px minmax(0,1fr);gap:16px}
+ #files{grid-template-columns:206px minmax(0,1fr);gap:16px}
  .row{grid-template-columns:20px minmax(90px,1fr) 80px 80px;gap:7px;padding:10px}
  .row .when,.row.head [data-sort=time]{display:none}
  .heading .controls{margin-left:0}
@@ -114,7 +114,7 @@ header,.search,button,input,dialog,#pair,.table,#queue,#code{background:var(--pa
  #files{display:block}aside{display:flex;position:static;overflow:auto;gap:6px;margin-bottom:16px;padding:6px;border-radius:12px}
  aside>div{display:flex;flex-shrink:0}.group,#capacity,.hint{display:none}
  aside button{white-space:nowrap;gap:6px;padding:8px}
- #online{font-size:12px}#shortcut{margin:0 3px;padding:5px}#exit{margin-left:4px;padding-left:8px}
+ #online{font-size:12px}#shortcut{margin:0 3px;padding:5px}
  .row>:nth-child(3){display:flex}.row .plain:last-child{font-size:14px}
  .row .name{gap:6px}.rowButtons{gap:0}
  .tools .controls{flex:1}.search input{width:105px}.tools .controls button{padding:7px}

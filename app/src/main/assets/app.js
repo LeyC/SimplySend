@@ -25,7 +25,7 @@ function reset(msg=''){
   resetWorkspace();
   $('panel').close();$('menu').hidden=true;selection.clear();clipboard=null;ticket='';scanId++;
   ++request;key='';sessionStorage.removeItem('key');items=[];path=[{id:'root'}];
-  $('files').hidden=$('online').hidden=$('queue').hidden=true;
+  $('files').hidden=$('exit').hidden=$('online').hidden=$('queue').hidden=true;
   $('offline').hidden=$('pair').hidden=false;
   $('code').value='';$('warning').textContent=msg;
   $('code').focus();$('rows').replaceChildren();$('crumb').replaceChildren();
@@ -65,9 +65,9 @@ async function openPath(next,opts={}){
     const dir=await api('/list',{'X-Id':next[next.length-1].id});
     if(serial!==request)return;
     if(current().id!==next[next.length-1].id)$('search').value='';
-    path=next;current().name=dir.name;items=dir.items;
+    path=next;Object.assign(current(),{name:dir.name,dir:true,time:dir.time,mutable:dir.writable});items=dir.items;
     writable=dir.writable!==false;limit=200;updateControls();
-    $('files').hidden=$('online').hidden=false;$('pair').hidden=$('offline').hidden=true;
+    $('files').hidden=$('exit').hidden=$('online').hidden=false;$('pair').hidden=$('offline').hidden=true;
     $('crumb').replaceChildren();
     path.forEach((d,i)=>{
       if(i)$('crumb').append(' / ');
@@ -91,7 +91,7 @@ document.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('[data-sort]').forEach(x=>x.firstChild.textContent=({name:uiText('名称'),size:uiText('大小'),time:uiText('修改时间')})[x.dataset.sort]+(x===b?(sign===1?' ↑':' ↓'):''));
   draw();
 });
-$('refresh').onclick=()=>{folderSizes.clear();return openPath(path);};
+$('refresh').onclick=()=>{folderSizes.clear();invalidateTree();return openPath(path);};
 $('more').onclick=()=>{limit+=200;draw();};
 $('search').oninput=()=>{limit=200;draw();};
 function nativeDownload(id,zipped=false){

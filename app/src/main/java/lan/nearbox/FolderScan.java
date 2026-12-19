@@ -9,6 +9,7 @@ import static lan.nearbox.ShareServer.quote;
 /** One local scan. Descendant names, not filesystem IDs, are returned for navigation. */
 final class FolderScan {
     private final ShareServer.Storage fs;
+    String job;
     volatile boolean cancelled;
     volatile int count;
     private int dirs,skipped,emptyCount,oldCount;

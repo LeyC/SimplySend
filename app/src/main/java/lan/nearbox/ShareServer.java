@@ -302,7 +302,7 @@ final class ShareServer implements Closeable {
     }
     private String listing(Entry dir) throws IOException {
         long[] capacity=fs.space(dir);
-        StringBuilder b=new StringBuilder("{\"name\":").append(quote(dir.name))
+        StringBuilder b=new StringBuilder("{\"name\":").append(quote(dir.name)).append(",\"time\":").append(dir.time)
             .append(",\"storageLabel\":").append(fs instanceof DiskFiles && (dir.id.equals("volumes") || dir.id.equals(seen.get("root").id)))
             .append(",\"total\":").append(capacity[0]).append(",\"free\":").append(capacity[1])
             .append(",\"scope\":").append(quote(scope))
@@ -823,7 +823,6 @@ final class ShareServer implements Closeable {
             if(!host.equals(authority)&&!localName.equalsIgnoreCase(authority))wrongHostAt=System.nanoTime();
             error(out,403,"仅允许通过手机显示的地址访问");return;
         }
-        if(path.equals("/pane"))path="/";
         boolean versioned=staticPaths.containsKey(path);
         if(versioned)path=staticPaths.get(path);
         if("GET".equals(req[0]) && assets.containsKey(path)){
@@ -898,11 +897,13 @@ final class ShareServer implements Closeable {
                 json(out,200,"{\"sha\":"+quote(receipts.getOrDefault(job,""))+"}");
             }else if(path.equals("/analysis") && entry.dir){
                 FolderScan scan=new FolderScan(fs);
+                scan.job=job;
                 if(scans.putIfAbsent(key,scan)!=null){error(out,409,"已有扫描任务，请稍候");return;}
                 try{json(out,200,scan.run(entry,()->stopped||!devices.containsKey(h.get("x-key"))));}
                 finally{scans.remove(key);}
             }else if(path.equals("/scanStatus")){
                 FolderScan task=scans.get(key);
+                if(task!=null&&h.containsKey("x-job")&&!job.equals(task.job))task=null;
                 if(task!=null&&"cancel".equals(h.get("x-action")))task.cancelled=true;
                 json(out,200,"{\"count\":"+(task==null?0:task.count)+"}");
             }else if(path.equals("/session")){

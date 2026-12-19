@@ -65,4 +65,20 @@ final class PhoneFiles implements ShareServer.Storage {
         if(out==null)throw new IOException();return out;
     }
     public void discard(Entry e) throws IOException {DocumentsContract.deleteDocument(cr,uri(e.id));}
+    public long[] space(Entry e){
+        if(!base.startsWith("primary:"))return new long[]{0,0};
+        File d=android.os.Environment.getExternalStorageDirectory();
+        return new long[]{d.getTotalSpace(),d.getUsableSpace()};
+    }
+    public OutputStream append(Entry e)throws IOException{
+        OutputStream out=cr.openOutputStream(uri(e.id),"wa");
+        if(out==null)throw new IOException();return out;
+    }
+    public synchronized Entry relocate(Entry e,Entry parent,Entry into,String name)throws IOException{
+        if(e.id.equals(base))throw new IOException();
+        Uri result=parent.id.equals(into.id)?DocumentsContract.renameDocument(cr,uri(e.id),name):
+            DocumentsContract.moveDocument(cr,uri(e.id),uri(parent.id),uri(into.id));
+        if(result==null)throw new IOException();
+        return one(result);
+    }
 }

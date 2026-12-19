@@ -92,5 +92,23 @@ final class DiskFiles implements ShareServer.Storage {
         return Files.newOutputStream(checked(e),StandardOpenOption.WRITE,LinkOption.NOFOLLOW_LINKS);
     }
     public void discard(Entry e)throws IOException{Files.deleteIfExists(checked(e));}
+    public long[] space(Entry e)throws IOException{
+        if(e==chooser)return new long[]{0,0};
+        File d=checked(e).toFile();return new long[]{d.getTotalSpace(),d.getUsableSpace()};
+    }
+    public OutputStream append(Entry e)throws IOException{
+        return Files.newOutputStream(checked(e),StandardOpenOption.APPEND,LinkOption.NOFOLLOW_LINKS);
+    }
+    public synchronized Entry relocate(Entry e,Entry parent,Entry into,String name)throws IOException{
+        Path src=checked(e),dst=checked(into).resolve(name).normalize();
+        if(volumes.containsKey(src)||!src.getParent().equals(checked(parent))||
+           !dst.getParent().equals(checked(into))||!allowed(dst)||dst.startsWith(src)||
+           Files.exists(dst,LinkOption.NOFOLLOW_LINKS))throw new IOException();
+        for(Path root:volumes.keySet())if(src.startsWith(root)!=dst.startsWith(root))throw new IOException();
+        Files.move(src,dst);
+        Entry result=item(dst);
+        if(!e.dir){complete(e);complete(result);}
+        return result;
+    }
     public void complete(Entry e){try{scan.accept(e.id);}catch(RuntimeException ignored){}}
 }

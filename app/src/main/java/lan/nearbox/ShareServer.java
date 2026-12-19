@@ -7,6 +7,9 @@ import java.security.SecureRandom;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
+import java.util.zip.*;
+import java.security.MessageDigest;
+import javax.net.ssl.SSLContext;
 
 final class ShareServer implements Closeable {
     static final class Entry {
@@ -21,6 +24,9 @@ final class ShareServer implements Closeable {
         Entry root() throws IOException;
         default boolean writable(Entry dir){return true;}
         default void complete(Entry e){}
+        default long[] space(Entry e)throws IOException{return new long[]{0,0};}
+        default OutputStream append(Entry e)throws IOException{throw new IOException();}
+        default Entry relocate(Entry e,Entry parent,Entry dest,String name)throws IOException{throw new IOException();}
         Entry stat(Entry e) throws IOException;
         List<Entry> list(Entry parent) throws IOException;
         Entry create(Entry parent,String name,boolean dir) throws IOException;
@@ -30,13 +36,32 @@ final class ShareServer implements Closeable {
     }
     private final Storage fs;
     private final Map<String,byte[]> assets;
-    private final ServerSocket listener = new ServerSocket();
+    private final ServerSocket listener;
     private final Set<Socket> clients = new HashSet<>();
     private final ExecutorService workers = Executors.newFixedThreadPool(8);
     private final SecureRandom random = new SecureRandom();
     private final Map<String,Entry> seen = new ConcurrentHashMap<>();
     private final Map<String,String> keys = new HashMap<>();
-    private final String secret = token();
+    static class State {
+        final Map<String,String> map=new ConcurrentHashMap<>();
+        String get(String name){return map.getOrDefault(name,"");}
+        void put(String name,String value){map.put(name,value);}
+        byte[] thumbnail(Storage fs,Entry e)throws IOException{return null;}
+    }
+    final State state;
+    final String scheme,scope;
+    final Map<String,String> devices=new ConcurrentHashMap<>();
+    private final Map<String,String> trusted=new ConcurrentHashMap<>();
+    private final Map<String,Entry> parents=new ConcurrentHashMap<>();
+    private final Map<String,String> media=new ConcurrentHashMap<>();
+    private final Map<Socket,String> running=new ConcurrentHashMap<>();
+    private final ThreadLocal<Socket> current=new ThreadLocal<>();
+    final List<String> notes=new CopyOnWriteArrayList<>();
+    private final Map<String,Part> parts=new ConcurrentHashMap<>();
+    private static final String BIN="NBTrash-",PART="NBPart-";
+    private static class Part{Entry dir,tmp;String name,mode,actual,owner;long size,offset;boolean skipped;}
+    volatile String fingerprint="";
+    String label="jc";
     private final int prefix;
     private int failures;
     private long retryAt;
@@ -47,12 +72,18 @@ final class ShareServer implements Closeable {
     volatile long lastUse=System.nanoTime();
     volatile boolean stopped;
     ShareServer(InetAddress address,int prefix,Storage storage,Map<String,byte[]> web) throws IOException {
+        this(address,prefix,storage,web,8787,null,new State());
+    }
+    ShareServer(InetAddress address,int prefix,Storage storage,Map<String,byte[]> web,int port,SSLContext tls,State settings)throws IOException{
+        listener=tls==null?new ServerSocket():tls.getServerSocketFactory().createServerSocket();
+        state=settings;scheme=tls==null?"http://":"https://";
         this.prefix=prefix;
         fs=storage; assets=web;
         code=String.format(Locale.US,"%06d",random.nextInt(1000000));
         seen.put("root",fs.root());
+        scope=storage.getClass().getSimpleName()+"-"+pack(seen.get("root").id);
         listener.setReuseAddress(true);
-        try { listener.bind(new InetSocketAddress(address,8787)); }
+        try { listener.bind(new InetSocketAddress(address,port)); }
         catch(BindException busy) { listener.bind(new InetSocketAddress(address,0)); }
         host=address.getHostAddress()+":"+listener.getLocalPort();
     }
@@ -67,9 +98,10 @@ final class ShareServer implements Closeable {
                         workers.execute(()->{
                             try(Socket sock=s) {
                                 sock.setSoTimeout(30000);
+                                current.set(sock);
                                 handle(new BufferedInputStream(sock.getInputStream(),65536),sock.getOutputStream());
                             } catch(Exception ignored) {}
-                            finally { synchronized(clients){clients.remove(s);} }
+                            finally {current.remove();running.remove(s); synchronized(clients){clients.remove(s);} }
                         });
                     }
                 }
@@ -84,10 +116,12 @@ final class ShareServer implements Closeable {
     }
     @Override public void close() {
         synchronized(clients){
+            if(stopped)return;
             stopped=true;
             try { listener.close(); } catch(IOException ignored){}
-            for(Socket s:clients) try{s.close();} catch(IOException ignored){}
+            for(Socket s:clients) try{s.close();} catch(Exception ignored){}
             workers.shutdownNow();
+            new Thread(()->{for(Part p:parts.values())synchronized(p){discardPart(p);}},"NearBox cleanup").start();
         }
     }
     private String token(){
@@ -118,14 +152,19 @@ final class ShareServer implements Closeable {
         return b.append('"').toString();
     }
     private String listing(Entry dir) throws IOException {
+        long[] capacity=fs.space(dir);
         StringBuilder b=new StringBuilder("{\"name\":").append(quote(dir.name))
+            .append(",\"total\":").append(capacity[0]).append(",\"free\":").append(capacity[1])
+            .append(",\"scope\":").append(quote(scope))
             .append(",\"writable\":").append(fs.writable(dir)).append(",\"items\":[");
         boolean first=true;
         for(Entry e:fs.list(dir)){
+            if(internal(e.name))continue;
+            parents.put(e.id,dir);
             if(!first)b.append(',');
             first=false;
             b.append("{\"id\":").append(quote(remember(e))).append(",\"name\":").append(quote(e.name))
-                .append(",\"dir\":").append(e.dir).append(",\"size\":").append(e.size)
+                .append(",\"mutable\":").append(fs.writable(dir)).append(",\"dir\":").append(e.dir).append(",\"size\":").append(e.size)
                 .append(",\"time\":").append(e.time).append('}');
         }
         return b.append("]}").toString();
@@ -142,11 +181,11 @@ final class ShareServer implements Closeable {
         throw new IOException();
     }
     private static void header(OutputStream out,int status,String type,long length,String extra) throws IOException {
-        out.write(bytes("HTTP/1.1 "+status+(status==200?" OK":" Error")+"\r\nConnection: close\r\n"+
+        out.write(bytes("HTTP/1.1 "+status+(status==200?" OK":status==206?" Partial Content":" Error")+"\r\nConnection: close\r\n"+
             "Cache-Control: no-store\r\nContent-Type: "+type+"\r\n"+
             (length<0?"":"Content-Length: "+length+"\r\n")+extra+
             "X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n"+
-            "Content-Security-Policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'\r\n\r\n"));
+            "Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'\r\n\r\n"));
     }
     private static void json(OutputStream out,int status,String json) throws IOException{
         byte[] data=bytes(json);header(out,status,"application/json; charset=utf-8",data.length,"");out.write(data);
@@ -165,9 +204,254 @@ final class ShareServer implements Closeable {
         out.flush();
     }
     private static boolean valid(String name){
-        return !name.isEmpty() && !name.equals(".") && !name.equals("..") && bytes(name).length<=240 &&
+        return !internal(name) && !name.isEmpty() && !name.equals(".") && !name.equals("..") && bytes(name).length<=240 &&
             !name.matches(".*[\\\\/:*?\"<>|\\p{Cntrl}].*") && name.indexOf('\n')<0 && name.indexOf('\r')<0 &&
             !name.endsWith(".") && name.trim().equals(name);
+    }
+private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith(PART);}
+    private static String pack(String s){return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes(s));}
+    private static String unpack(String s){return new String(Base64.getUrlDecoder().decode(s),StandardCharsets.UTF_8);}
+    private static String decoded(Map<String,String> h,String field)throws IOException{
+        return URLDecoder.decode(h.getOrDefault(field,""),"UTF-8");
+    }
+    private static String hash(byte[] data)throws Exception{
+        return Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(data));
+    }
+    private String digest(Entry e)throws Exception{
+        MessageDigest d=MessageDigest.getInstance("SHA-256");
+        try(InputStream in=fs.read(e)){
+            byte[] buf=new byte[131072];int n;
+            while((n=in.read(buf))>=0){if(stopped)throw new IOException();d.update(buf,0,n);}
+        }
+        return Base64.getEncoder().encodeToString(d.digest());
+    }
+    private String peer(){return current.get().getInetAddress().getHostAddress();}
+    private boolean authenticated(String key){
+        if(key==null||!peer().equals(devices.get(key)))return false;
+        running.put(current.get(),key);return devices.containsKey(key);
+    }
+    void revoke(String key){
+        devices.remove(key);trusted.remove(key);
+        for(Map.Entry<Socket,String> r:running.entrySet())if(key.equals(r.getValue()))try{r.getKey().close();}catch(Exception ignored){}
+    }
+    void forget(){
+        state.put("trust:"+scope,"");
+        for(String key:trusted.keySet())revoke(key);
+    }
+    private synchronized void pair(Map<String,String> h,OutputStream out)throws Exception{
+        String keep=h.getOrDefault("x-remember",""),proof=h.getOrDefault("x-trusted","");
+        String saved=state.get("trust:"+scope),id=hash(bytes(proof)),grant="";
+        long now=System.currentTimeMillis();
+        boolean tls=scheme.startsWith("https"),known=false;
+        StringBuilder valid=new StringBuilder();
+        for(String row:saved.split("\n")){
+            String[] record=row.split(" ");
+            if(record.length==2 && Long.parseLong(record[1])>now){
+                valid.append(row).append('\n');
+                if(tls && !proof.isEmpty() && id.equals(record[0]))known=true;
+            }
+        }
+        if(!known){
+            if(!proof.isEmpty()){error(out,403,"请重新输入配对码");return;}
+            int status=login(h.get("x-code"));
+            if(status!=200){error(out,status,status==429?"尝试过多，请等 30 秒再试":"配对码错误，请查看手机");return;}
+            if(tls && ("7".equals(keep)||"always".equals(keep))){
+                grant=token();id=hash(bytes(grant));known=true;
+                valid.append(id).append(' ').append("7".equals(keep)?now+604800000L:Long.MAX_VALUE).append('\n');
+                state.put("trust:"+scope,valid.toString());
+            }
+        }
+        lastUse=System.nanoTime();
+        String key=token();devices.put(key,peer());if(known)trusted.put(key,id);
+        json(out,200,"{\"key\":"+quote(key)+",\"grant\":"+quote(grant)+"}");
+    }
+    private synchronized void log(String verb,String name){
+        String old=state.get("history"),row=new java.text.SimpleDateFormat("MM-dd HH:mm",Locale.US).format(new Date())+"  "+verb+"  "+name;
+        String[] lines=old.split("\n");StringBuilder b=new StringBuilder(row);
+        for(int i=0;i<Math.min(99,lines.length);i++)if(!lines[i].isEmpty())b.append('\n').append(lines[i]);
+        state.put("history",b.toString());
+    }
+    private Entry lookup(String id)throws IOException{
+        Entry e=seen.get(id);if(e==null)throw new IOException();return e;
+    }
+    private Entry child(Entry dir,String name)throws IOException{
+        for(Entry e:fs.list(dir))if(e.name.equalsIgnoreCase(name))return e;return null;
+    }
+    private Entry parent(Entry e)throws IOException{
+        Entry p=parents.get(e.id);
+        if(p==null||!fs.writable(p)||internal(e.name))throw new IOException();
+        return p;
+    }
+    private void guardFolder(Entry e)throws IOException{
+        if(!e.dir)return;
+        for(String row:state.get(binKey()).split("\n")){
+            String[] f=row.split(" ");
+            if(f.length==7&&unpack(f[2]).startsWith(e.id+"/"))throw new IOException();
+        }
+        for(Part p:parts.values())if(p.actual==null&&p.tmp!=null&&p.tmp.id.startsWith(e.id+"/"))throw new IOException();
+    }
+    private void invalidate(Entry e){
+        synchronized(this){
+            String id=keys.remove(e.id);
+            if(id!=null)seen.remove(id);
+            parents.remove(e.id);
+        }
+    }
+    private String binKey(){return "bin:"+scope;}
+    private synchronized String trash(Entry e)throws IOException{
+        Entry p=parent(e);
+        String id=token();
+        Entry hidden=fs.relocate(e,p,p,BIN+id);
+        String record=id+" "+pack(p.id)+" "+pack(hidden.id)+" "+pack(e.name)+" "+e.dir+" "+e.size+" "+System.currentTimeMillis();
+        state.put(binKey(),record+"\n"+state.get(binKey()));
+        invalidate(e);log("移入回收站",e.name);return id;
+    }
+    private synchronized String trashList(){
+        StringJoiner list=new StringJoiner(",","[","]");
+        for(String row:state.get(binKey()).split("\n")){
+            String[] f=row.split(" ");
+            if(f.length==7)list.add("{\"id\":"+quote(f[0])+",\"name\":"+quote(unpack(f[3]))+",\"dir\":"+f[4]+",\"size\":"+f[5]+",\"time\":"+f[6]+"}");
+        }
+        return list.toString();
+    }
+    private synchronized void restore(String id,boolean purge)throws IOException{
+        for(String row:state.get(binKey()).split("\n")){
+            String[] f=row.split(" ");
+            if(f.length!=7||!id.equals(f[0]))continue;
+            Entry p=fs.stat(new Entry(unpack(f[1]),"",true,0,0));
+            Entry hidden=fs.stat(new Entry(unpack(f[2]),"",Boolean.parseBoolean(f[4]),0,0));
+            String name=unpack(f[3]);
+            if(!hidden.name.startsWith(BIN+id))throw new IOException();
+            if(purge){
+                if(hidden.dir)throw new IOException("No recursive purge");
+                fs.discard(hidden);
+            }else{
+                if(child(p,name)!=null)throw new IOException();
+                fs.relocate(hidden,p,p,name);
+            }
+            state.put(binKey(),state.get(binKey()).replace(row+"\n",""));
+            log(purge?"清除":"还原",name);return;
+        }
+        throw new IOException();
+    }
+    private void duplicate(Entry e,Entry target,int depth)throws IOException{
+        if(depth>80||stopped||!valid(e.name))throw new IOException();
+        Entry copy=fs.create(target,e.name,e.dir);
+        if(e.dir){
+            for(Entry c:fs.list(e))if(!internal(c.name))duplicate(c,copy,depth+1);
+        }else{
+            try(InputStream in=fs.read(e);OutputStream out=fs.write(copy)){copy(in,out,e.size);}
+            catch(IOException failure){fs.discard(copy);throw failure;}
+            fs.complete(copy);
+        }
+    }
+    private synchronized void edit(String op,Entry e,String target,String name)throws IOException{
+        Entry p=parent(e);
+        if(!op.equals("/copy"))guardFolder(e);
+        if(op.equals("/trash")){trash(e);return;}
+        Entry dest=op.equals("/rename")?p:lookup(target);
+        if(!dest.dir||!fs.writable(dest)||dest.id.equals(e.id)||dest.id.startsWith(e.id+"/"))throw new IOException();
+        if(op.equals("/copy")){duplicate(e,dest,0);log("复制",e.name);return;}
+        if(!op.equals("/rename"))name=e.name;
+        if(!valid(name)||child(dest,name)!=null)throw new IOException();
+        fs.relocate(e,p,dest,name);invalidate(e);
+        log(op.equals("/rename")?"重命名":"移动",name);
+    }
+    private void discardPart(Part p){
+        if(p.tmp!=null && p.actual==null)try{fs.discard(p.tmp);}catch(Exception ignored){}
+    }
+    private String partReply(Part p){
+        return "{\"offset\":"+p.offset+",\"skipped\":"+p.skipped+",\"done\":"+(p.actual!=null)+",\"name\":"+quote(p.actual==null?p.name:p.actual)+"}";
+    }
+    private synchronized Part begin(Entry dir,String id,String key,Map<String,String> h)throws IOException{
+        if(!id.matches("[a-zA-Z0-9_-]{16,80}")||!fs.writable(dir))throw new IOException();
+        Part p=parts.get(id);
+        if(p!=null){if(!p.owner.equals(key)||!p.dir.id.equals(dir.id))throw new IOException();return p;}
+        p=new Part();p.name=decoded(h,"x-name");p.dir=dir;p.owner=key;
+        p.size=Long.parseLong(h.get("x-size"));p.mode=h.getOrDefault("x-policy","keep");
+        if(!valid(p.name)||p.size<0)throw new IOException();
+        if("skip".equals(p.mode)&&child(dir,p.name)!=null){p.actual=p.name;p.offset=p.size;p.skipped=true;}
+        else p.tmp=fs.create(dir,PART+token()+".part",false);
+        parts.put(id,p);return p;
+    }
+    private synchronized void finishPart(Part p)throws IOException{
+        Entry tmp=fs.stat(p.tmp);
+        if(tmp.size!=p.size)throw new IOException();
+        Entry old=child(p.dir,p.name);String recycled=null;
+        if(old!=null && "skip".equals(p.mode)){discardPart(p);p.actual=old.name;p.skipped=true;return;}
+        String dest=p.name;
+        if(old!=null && "replace".equals(p.mode)){
+            if(old.dir)throw new IOException();
+            parents.put(old.id,p.dir);recycled=trash(old);
+        }else if(old!=null){
+            int dot=p.name.lastIndexOf('.');
+            String base=dot>0?p.name.substring(0,dot):p.name,ext=dot>0?p.name.substring(dot):"";
+            Set<String> names=new HashSet<>();
+            for(Entry f:fs.list(p.dir))names.add(f.name.toLowerCase(Locale.ROOT));
+            for(int i=1;names.contains(dest.toLowerCase(Locale.ROOT));i++)dest=base+" ("+i+")"+ext;
+        }
+        Entry result;
+        try{result=fs.relocate(tmp,p.dir,p.dir,dest);}
+        catch(IOException ex){if(recycled!=null)restore(recycled,false);throw ex;}
+        p.actual=result.name;received.incrementAndGet();log("接收",p.actual);fs.complete(result);
+    }
+    private String chunk(String op,Entry dir,Map<String,String> h,String key,InputStream in,long len)throws IOException{
+        String id=h.get("x-job");
+        Part p=op.equals("/begin")?begin(dir,id,key,h):parts.get(id);
+        if(p==null||!key.equals(p.owner)||!dir.id.equals(p.dir.id))throw new IOException();
+        synchronized(p){
+            if(op.equals("/abort")){parts.remove(id);discardPart(p);return "{}";}
+            if(op.equals("/chunk")&&p.actual==null){
+                long offset=Long.parseLong(h.get("x-offset"));
+                if(offset!=p.offset||len>4194304||p.offset+len>p.size)throw new IOException();
+                byte[] data=new byte[(int)len];new DataInputStream(in).readFully(data);
+                if(stopped)throw new IOException();
+                try(OutputStream out=p.offset==0?fs.write(p.tmp):fs.append(p.tmp)){out.write(data);}
+                catch(IOException ex){parts.remove(id);discardPart(p);throw ex;}
+                p.offset+=len;
+                if(p.offset==p.size)finishPart(p);
+            }
+            return partReply(p);
+        }
+    }
+    private void zip(Entry e,String prefix,ZipOutputStream z,int depth)throws IOException{
+        if(stopped||depth>80||internal(e.name)||e.name.contains("/")||e.name.contains("\\")||e.name.equals("..")||e.name.equals("."))throw new IOException();
+        String path=prefix+e.name+(e.dir?"/":"");
+        ZipEntry j=new ZipEntry(path);if(e.time>0)j.setTime(e.time);
+        z.putNextEntry(j);
+        if(!e.dir)try(InputStream in=fs.read(e)){copy(in,z,e.size);}
+        z.closeEntry();
+        if(e.dir)for(Entry c:fs.list(e))if(!internal(c.name))zip(c,path,z,depth+1);
+    }
+    private static String mime(String name){
+        String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
+        if(ext.matches("jpg|jpeg"))return "image/jpeg";
+        if(ext.matches("png|gif|webp|avif|bmp"))return "image/"+ext;
+        if(ext.matches("mp4|webm|ogg"))return "video/"+ext;
+        if(ext.equals("mov"))return "video/quicktime";
+        if(ext.matches("mp3|wav|flac|m4a"))return ext.equals("mp3")?"audio/mpeg":ext.equals("m4a")?"audio/mp4":"audio/"+ext;
+        if(ext.equals("pdf"))return "application/pdf";
+        return "application/octet-stream";
+    }
+    private void stream(Entry e,String range,OutputStream out,boolean thumb)throws IOException{
+        e=fs.stat(e);if(e.dir)throw new IOException();
+        if(thumb){
+            byte[] img=state.thumbnail(fs,e);
+            if(img!=null){header(out,200,"image/jpeg",img.length,"");out.write(img);return;}
+        }
+        long start=0,end=e.size-1;
+        boolean partial=range!=null&&range.matches("bytes=[0-9]+-[0-9]*")&&e.size>0;
+        if(partial){
+            String[] pair=range.substring(6).split("-");
+            start=Long.parseLong(pair[0]);if(pair.length>1)end=Math.min(end,Long.parseLong(pair[1]));
+            if(start>end){header(out,416,"text/plain",0,"Content-Range: bytes */"+e.size+"\r\n");return;}
+        }
+        try(InputStream in=fs.read(e)){
+            for(long left=start;left>0;){long n=in.skip(left);if(n<=0)throw new EOFException();left-=n;}
+            header(out,partial?206:200,mime(e.name),end-start+1,"Accept-Ranges: bytes\r\n"+
+                (partial?"Content-Range: bytes "+start+"-"+end+"/"+e.size+"\r\n":""));
+            copy(in,out,end-start+1);
+        }
     }
     private void handle(InputStream in,OutputStream out) throws IOException {
         String[] req=line(in).split(" ");
@@ -182,41 +466,95 @@ final class ShareServer implements Closeable {
         }
         String authority=h.get("host"), localName=alias;
         if((!host.equals(authority) && (localName.isEmpty() || !localName.equalsIgnoreCase(authority))) ||
-           (h.containsKey("origin") && !("http://"+authority).equalsIgnoreCase(h.get("origin"))) ||
+           (h.containsKey("origin") && !(scheme+authority).equalsIgnoreCase(h.get("origin"))) ||
            h.containsKey("transfer-encoding")){error(out,403,"仅允许通过手机显示的地址访问");return;}
         if("GET".equals(req[0]) && assets.containsKey(path)){
             byte[] data=assets.get(path);
             header(out,200,path.endsWith(".js")?"text/javascript; charset=utf-8":path.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8",data.length,"");
             out.write(data);return;
         }
+        if("GET".equals(req[0]) && (path.startsWith("/view/")||path.startsWith("/thumb/"))){
+            String[] info=path.split("/");
+            if(info.length!=4||!authenticated(media.get(info[2]))){error(out,401,"请重新配对");return;}
+            transfers.incrementAndGet();
+            try{stream(lookup(info[3]),h.get("range"),out,info[1].equals("thumb"));}
+            finally{lastUse=System.nanoTime();transfers.decrementAndGet();}
+            return;
+        }
         if(!"POST".equals(req[0])){error(out,404,"页面不存在");return;}
         long len;
         try {len=Long.parseLong(h.get("content-length"));}catch(Exception e){len=-1;}
         if(len<0){error(out,411,"缺少文件大小");return;}
         if(path.equals("/pair")){
-            int status=login(h.get("x-code"));
-            if(status!=200){error(out,status,status==429?"尝试过多，请等 30 秒再试":"配对码错误，请查看手机");return;}
-            lastUse=System.nanoTime();
-            json(out,200,"{\"key\":"+quote(secret)+"}");return;
+            try{pair(h,out);}catch(Exception e){error(out,500,"配对失败");}return;
         }
         String key=h.get("x-key"),id=h.get("x-id");
         boolean download=path.equals("/download");
-        if(download && len>0 && len<=256){
+        if((download||path.equals("/zip")) && len>0 && len<=1048576){
             ByteArrayOutputStream body=new ByteArrayOutputStream();
             copy(in,body,len);
             String[] parts=body.toString("UTF-8").split("&");
             if(parts.length==2 && parts[0].startsWith("key=") && parts[1].startsWith("id=")){
-                key=parts[0].substring(4); id=parts[1].substring(3);
+                key=parts[0].substring(4); id=URLDecoder.decode(parts[1].substring(3),"UTF-8");
             }
         }
-        if(!secret.equals(key)){error(out,401,"请重新配对");return;}
-        Entry entry=id==null?null:seen.get(id);
+        if(!authenticated(key)){error(out,401,"请重新配对");return;}
+        Entry entry=path.equals("/zip")?seen.get("root"):id==null?null:seen.get(id);
         if(entry==null){error(out,404,"请刷新目录后重试");return;}
         lastUse=System.nanoTime();
         transfers.incrementAndGet();
         boolean sending=false;
         try {
-            if(download && !entry.dir){
+            if(path.equals("/session")){
+                String ticket=token();media.put(ticket,key);
+                json(out,200,"{\"ticket\":"+quote(ticket)+"}");
+            }else if(path.equals("/disconnect")){
+                running.remove(current.get());revoke(key);json(out,200,"{}");
+            }else if(path.equals("/history")){
+                if("clear".equals(h.get("x-action")))state.put("history","");
+                json(out,200,"{\"text\":"+quote(state.get("history"))+"}");
+            }else if(path.equals("/notes")){
+                if("clear".equals(h.get("x-action")))notes.clear();
+                if(len>65536)throw new IOException();
+                if(len>0){
+                    byte[] text=new byte[(int)len];new DataInputStream(in).readFully(text);
+                    notes.add(0,new String(text,StandardCharsets.UTF_8));if(notes.size()>30)notes.remove(notes.size()-1);
+                }
+                StringJoiner list=new StringJoiner(",","[","]");for(String n:notes)list.add(quote(n));json(out,200,list.toString());
+            }else if(path.equals("/signature")&&!entry.dir){
+                MessageDigest full=MessageDigest.getInstance("SHA-256"),part=MessageDigest.getInstance("SHA-256");
+                byte[] data=new byte[65536];int used=0;
+                try(InputStream file=fs.read(entry)){
+                    for(int n;(n=file.read(data,0,Math.min(data.length,4194304-used)))>=0;){
+                        if(stopped)throw new IOException();
+                        part.update(data,0,n);used+=n;
+                        if(used==4194304){full.update(part.digest());used=0;}
+                    }
+                    if(used>0)full.update(part.digest());
+                }
+                json(out,200,"{\"hash\":"+quote(Base64.getEncoder().encodeToString(full.digest()))+"}");
+            }else if(path.equals("/hash")&&!entry.dir){
+                json(out,200,"{\"hash\":"+quote(digest(entry))+"}");
+            }else if(path.equals("/bin")){
+                json(out,200,trashList());
+            }else if(path.equals("/restore")||path.equals("/purge")){
+                restore(h.get("x-item"),path.equals("/purge"));json(out,200,"{}");
+            }else if(path.matches("/(rename|copy|move|trash)")){
+                edit(path,entry,h.get("x-target"),decoded(h,"x-name"));json(out,200,"{}");
+            }else if(path.matches("/(begin|chunk|abort)")&&entry.dir){
+                json(out,200,chunk(path,entry,h,key,in,len));
+            }else if(path.equals("/zip")){
+                String[] ids=id.split(",");
+                for(String uid:ids)lookup(uid);
+                sending=true;
+                header(out,200,"application/zip",-1,"Content-Disposition: attachment; filename=\"NearBox.zip\"\r\n");
+                try(ZipOutputStream z=new ZipOutputStream(new BufferedOutputStream(out,131072))){
+                    z.setLevel(0);Set<String> used=new HashSet<>();
+                    for(String uid:ids){Entry item=lookup(uid);zip(item,used.add(item.name)?"":uid.substring(0,6)+"/",z,0);}
+                    z.finish();
+                }
+                log("打包下载",ids.length+" 项");
+            }else if(download && !entry.dir){
                 entry=fs.stat(entry);
                 if(entry.dir)throw new IOException();
                 try(InputStream file=fs.read(entry)){
@@ -224,6 +562,7 @@ final class ShareServer implements Closeable {
                     sending=true;
                     header(out,200,"application/octet-stream",entry.size,"Content-Disposition: attachment; filename=\"download\"; filename*=UTF-8''"+enc+"\r\n");
                     copy(file,out,entry.size);
+                    log("发送",entry.name);
                 }
             } else if(path.equals("/list") && entry.dir){
                 json(out,200,listing(entry));
@@ -243,10 +582,11 @@ final class ShareServer implements Closeable {
                     received.incrementAndGet();
                     fs.complete(created);
                 }
-                json(out,200,"{\"name\":"+quote(created.name)+"}");
+                parents.put(created.id,entry);
+                json(out,200,"{\"name\":"+quote(created.name)+",\"id\":"+quote(remember(created))+"}");
             } else error(out,404,"请刷新目录");
         } catch(Exception e){
-            if(!sending)error(out,500,"读写失败，请检查手机存储空间、文件和目录权限");
+            if(!sending)error(out,500,"操作未完成，请检查重名、空间、权限或目录下是否有回收项");
         } finally {lastUse=System.nanoTime();transfers.decrementAndGet();}
     }
 }

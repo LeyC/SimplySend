@@ -29,9 +29,13 @@ public class Fixture implements ShareServer.Storage {
     public InputStream read(Entry e)throws IOException{return Files.newInputStream(Paths.get(e.id));}
     public OutputStream write(Entry e)throws IOException{return Files.newOutputStream(Paths.get(e.id));}
     public void discard(Entry e)throws IOException{Files.delete(Paths.get(e.id));}
+    public Entry relocate(Entry e,Entry p,Entry into,String name)throws IOException{
+        return entry(Files.move(Paths.get(e.id),Paths.get(into.id).resolve(name)));
+    }
+    public OutputStream append(Entry e)throws IOException{return Files.newOutputStream(Paths.get(e.id),StandardOpenOption.APPEND);}
     public static void main(String[] args)throws Exception{
         Map<String,byte[]> assets=new HashMap<>();
-        for(String f:new String[]{"index.html","app.js","style.css"})
+        for(String f:new String[]{"index.html","app.js","style.css","tools.js","tools.css"})
             assets.put(f.equals("index.html")?"/":"/"+f,Files.readAllBytes(Paths.get(args[0],f)));
         Fixture store=new Fixture();
         ShareServer.Storage backend=store;
@@ -49,9 +53,11 @@ public class Fixture implements ShareServer.Storage {
             if(multi.writable(multi.root()) || multi.list(multi.root()).size()!=2)throw new AssertionError();
             backend=virtual;
         }
-        try(ShareServer s=new ShareServer(InetAddress.getByName("127.0.0.1"),8,backend,assets)){
+        InetAddress ip=InetAddress.getByName("127.0.0.1");
+        LocalTls tls=args.length>2?new LocalTls(Files.createTempDirectory(Paths.get("."),"cert").toFile(),"jc",ip):null;
+        try(ShareServer s=new ShareServer(ip,8,backend,assets,8787,tls==null?null:tls.context,new ShareServer.State())){
             s.alias="jc.local:"+s.port();
-            s.start();System.out.println("http://"+s.host+" "+s.code+" "+store.root.toAbsolutePath().normalize());
+            s.start();System.out.println(s.scheme+s.host+" "+s.code+" "+store.root.toAbsolutePath().normalize());
             System.in.read();
         }
     }

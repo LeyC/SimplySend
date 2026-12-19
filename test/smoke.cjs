@@ -49,7 +49,7 @@ let browser;
  await page.waitForSelector('#rows .row:nth-child(3)');
  const sub=path.join(root,'照片 + 旅行');
  assert.equal(fs.readFileSync(path.join(sub,txt),'utf8'),'你好');
- assert.equal(fs.readFileSync(path.join(sub,disk?'中文记录 + 文件 (1).txt':'(1) '+txt),'utf8'),'next');
+ assert.equal(fs.readFileSync(path.join(sub,'中文记录 + 文件 (1).txt'),'utf8'),'next');
  assert.equal(fs.statSync(path.join(sub,'空白.dat')).size,0);
  await page.fill('#search','中文');assert.equal(await page.locator('#rows .row').count(),2);
  await page.click('#crumb button:first-child');await page.waitForSelector('#crumb button:only-child');

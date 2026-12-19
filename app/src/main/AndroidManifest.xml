@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="lan.nearbox" android:versionCode="2" android:versionName="1.1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="lan.nearbox" android:versionCode="3" android:versionName="2.0.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -18,5 +18,8 @@
             </intent-filter>
         </activity>
         <service android:name=".LanService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="dataSync"/>
+        <service android:name=".QuickTile" android:exported="true" android:icon="@drawable/arrows" android:label="近传" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+        </service>
     </application>
 </manifest>

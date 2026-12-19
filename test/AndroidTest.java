@@ -76,4 +76,15 @@ public class AndroidTest {
         assertNotNull(Shadows.shadowOf(service).getLastForegroundNotification());
         controller.destroy();
     }
+    @Test public void settingsDialog(){
+        try(var controller=Robolectric.buildActivity(Home.class).setup()){
+            Home home=controller.get();
+            find(home.getWindow().getDecorView(),"共享设置").performClick();
+            android.app.AlertDialog dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            assertTrue(dialog.isShowing());
+            find(dialog.getWindow().getDecorView(),"使用 HTTPS").performClick();
+            dialog.getButton(-1).performClick();
+            assertTrue(home.getSharedPreferences(LanService.PREFS,0).getBoolean("tls",false));
+        }
+    }
 }

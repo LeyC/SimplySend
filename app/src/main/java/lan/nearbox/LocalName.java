@@ -22,7 +22,7 @@ final class LocalName {
                     lock=wifi.createMulticastLock("nearbox:mdns");
                     lock.setReferenceCounted(false);lock.acquire();
                 }
-                mdns=JmDNS.create(InetAddress.getByAddress("jc",ip.getAddress()),"jc");
+                mdns=JmDNS.create(InetAddress.getByAddress(server.label,ip.getAddress()),server.label);
                 refresh(server);
             }catch(Exception | LinkageError e){release();}
         });

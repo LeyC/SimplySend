@@ -21,6 +21,10 @@ public final class LanService extends Service {
     private volatile boolean closed;
     private Network network;
     private ShareServer server;
+    private int idle;
+    private void refreshTile(){
+        try{android.service.quicksettings.TileService.requestListeningState(this,new ComponentName(this,QuickTile.class));}catch(Exception ignored){}
+    }
     private static final String CHANNEL="sharing";
     private void foreground(){
         NotificationManager nm=getSystemService(NotificationManager.class);
@@ -62,8 +66,8 @@ public final class LanService extends Service {
             if(addr==null || server.stopped || !server.host.startsWith(addr.getAddress().getHostAddress()+":")){
                 finish("网络已变化，共享已停止");return;
             }
-            if(server.transfers.get()==0 && System.nanoTime()-server.lastUse>1800000000000L){
-                finish("已空闲 30 分钟，自动停止共享");return;
+            if(idle>0&&server.transfers.get()==0 && System.nanoTime()-server.lastUse>idle*60000000000L){
+                finish("已空闲 "+idle+" 分钟，自动停止共享");return;
             }
             ui.postDelayed(this,3000);
         }
@@ -79,7 +83,7 @@ public final class LanService extends Service {
                 LinkAddress a=wifi();
                 if(a==null){ui.post(()->finish("请连接有 IPv4 地址的 Wi-Fi 后重试"));return;}
                 Map<String,byte[]> web=new HashMap<>();
-                for(String file:new String[]{"index.html","app.js","style.css"}){
+                for(String file:new String[]{"index.html","app.js","style.css","tools.js","tools.css"}){
                     try(InputStream in=getAssets().open(file)){
                         ByteArrayOutputStream buf=new ByteArrayOutputStream();byte[] block=new byte[8192];int n;
                         while((n=in.read(block))!=-1)buf.write(block,0,n);
@@ -87,10 +91,16 @@ public final class LanService extends Service {
                     }
                 }
                 ShareServer.Storage files=all?AllStorage.open(this):new PhoneFiles(this,Uri.parse(saved));
-                ShareServer ready=new ShareServer(a.getAddress(),a.getPrefixLength(),files,web);
+                SharedPreferences prefs=getSharedPreferences(PREFS,0);
+                String label=prefs.getString("label","jc");idle=prefs.getInt("idle",30);
+                LocalTls tls=prefs.getBoolean("tls",false)?new LocalTls(getNoBackupFilesDir(),label,a.getAddress()):null;
+                ShareServer ready=new ShareServer(a.getAddress(),a.getPrefixLength(),files,web,
+                    prefs.getInt("port",8787),tls==null?null:tls.context,new PhoneState(this));
+                ready.label=label;if(tls!=null)ready.fingerprint=tls.fingerprint;
                 ui.post(()->{
                     if(closed || server!=null){ready.close();return;}
                     server=ready;server.start();active=ready;starting=false;ui.postDelayed(check,3000);
+                    refreshTile();
                     localName.start(getApplicationContext(),a.getAddress(),ready);
                 });
             }catch(Exception e){ui.post(()->finish("启动失败，请检查 Wi-Fi、局域网和存储权限"));}
@@ -106,6 +116,7 @@ public final class LanService extends Service {
         if(server!=null)server.close();
         localName.stop();
         active=null;starting=false;stopForeground(STOP_FOREGROUND_REMOVE);
+        refreshTile();
     }
     @Override public void onTimeout(int startId,int type){finish("已达到系统后台时限，请重新开启");}
     @Override public void onDestroy(){shutdown();super.onDestroy();}

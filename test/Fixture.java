@@ -34,7 +34,23 @@ public class Fixture implements ShareServer.Storage {
         for(String f:new String[]{"index.html","app.js","style.css"})
             assets.put(f.equals("index.html")?"/":"/"+f,Files.readAllBytes(Paths.get(args[0],f)));
         Fixture store=new Fixture();
-        try(ShareServer s=new ShareServer(InetAddress.getByName("127.0.0.1"),8,store,assets)){
+        ShareServer.Storage backend=store;
+        if(args.length>1){
+            Map<File,String> volumes=new LinkedHashMap<>();
+            volumes.put(store.root.toFile(),"内部存储");
+            DiskFiles virtual=new DiskFiles(volumes,p->{});
+            Files.createDirectories(store.root.resolve("Android/data"));
+            Files.createDirectories(store.root.resolve("Android/media"));
+            Files.createDirectories(store.root.resolve("Android/obb"));
+            Entry android=virtual.list(virtual.root()).get(0);
+            if(virtual.list(android).size()!=1 || !virtual.list(android).get(0).name.equals("media"))throw new AssertionError();
+            volumes.put(Files.createTempDirectory(Paths.get("."),"card").toFile(),"SD 卡");
+            DiskFiles multi=new DiskFiles(volumes,p->{});
+            if(multi.writable(multi.root()) || multi.list(multi.root()).size()!=2)throw new AssertionError();
+            backend=virtual;
+        }
+        try(ShareServer s=new ShareServer(InetAddress.getByName("127.0.0.1"),8,backend,assets)){
+            s.alias="jc.local:"+s.port();
             s.start();System.out.println("http://"+s.host+" "+s.code+" "+store.root.toAbsolutePath().normalize());
             System.in.read();
         }

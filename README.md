@@ -1,6 +1,6 @@
 # 近传 NearBox
 
-原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。无外部运行时依赖。操作流程见「使用说明.md」。
+原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS 3.6.2 和 SLF4J API 2.0.7，许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「使用说明.md」。
 
 ## Windows 构建
 
@@ -19,6 +19,7 @@
 - Home.java 显示共享状态，调用系统目录选择器并持久保存选中目录的授权。
 - LanService.java 管理前台服务、Wi-Fi 地址、通知、空闲停止和网络变化。
 - PhoneFiles.java 通过 DocumentsContract 访问本地共享目录。
+- AllStorage.java 和 DiskFiles.java 处理全部共享存储授权、存储卷和文件读写。LocalName.java 在 Wi-Fi 上通过 mDNS 发布主机名。
 - ShareServer.java 实现受限 HTTP 接口、配对、随机条目标识及流式文件读写。
 - app/src/main/assets 存放电脑端页面、样式及脚本。
 
@@ -30,8 +31,11 @@ test 下的测试程序独立于 APK。浏览器集成测试需 JDK 17、Node.js
 npm install --no-save playwright-core
 New-Item -ItemType Directory -Force test-run
 Set-Location test-run
-javac -encoding UTF-8 -d . ../app/src/main/java/lan/nearbox/ShareServer.java ../test/Fixture.java
+javac -encoding UTF-8 -d . ../app/src/main/java/lan/nearbox/ShareServer.java ../app/src/main/java/lan/nearbox/DiskFiles.java ../test/Fixture.java
 node ../test/smoke.cjs
+node ../test/smoke.cjs --disk
+javac -cp "../libs/*" -d . ../test/NameTest.java
+java -cp ".;../libs/*" NameTest
 ```
 
 测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。测试框架和编译工具均未打包。

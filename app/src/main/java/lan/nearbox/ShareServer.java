@@ -19,6 +19,8 @@ final class ShareServer implements Closeable {
     }
     interface Storage {
         Entry root() throws IOException;
+        default boolean writable(Entry dir){return true;}
+        default void complete(Entry e){}
         Entry stat(Entry e) throws IOException;
         List<Entry> list(Entry parent) throws IOException;
         Entry create(Entry parent,String name,boolean dir) throws IOException;
@@ -39,6 +41,8 @@ final class ShareServer implements Closeable {
     private int failures;
     private long retryAt;
     final String host, code;
+    volatile String alias="";
+    int port(){return listener.getLocalPort();}
     final AtomicInteger received=new AtomicInteger(), transfers=new AtomicInteger();
     volatile long lastUse=System.nanoTime();
     volatile boolean stopped;
@@ -114,7 +118,8 @@ final class ShareServer implements Closeable {
         return b.append('"').toString();
     }
     private String listing(Entry dir) throws IOException {
-        StringBuilder b=new StringBuilder("{\"name\":").append(quote(dir.name)).append(",\"items\":[");
+        StringBuilder b=new StringBuilder("{\"name\":").append(quote(dir.name))
+            .append(",\"writable\":").append(fs.writable(dir)).append(",\"items\":[");
         boolean first=true;
         for(Entry e:fs.list(dir)){
             if(!first)b.append(',');
@@ -175,7 +180,9 @@ final class ShareServer implements Closeable {
             String k=row.substring(0,p).toLowerCase(Locale.US);
             if(h.put(k,row.substring(p+1).trim())!=null)return;
         }
-        if(!host.equals(h.get("host")) || (h.containsKey("origin") && !("http://"+host).equals(h.get("origin"))) ||
+        String authority=h.get("host"), localName=alias;
+        if((!host.equals(authority) && (localName.isEmpty() || !localName.equalsIgnoreCase(authority))) ||
+           (h.containsKey("origin") && !("http://"+authority).equalsIgnoreCase(h.get("origin"))) ||
            h.containsKey("transfer-encoding")){error(out,403,"仅允许通过手机显示的地址访问");return;}
         if("GET".equals(req[0]) && assets.containsKey(path)){
             byte[] data=assets.get(path);
@@ -221,6 +228,7 @@ final class ShareServer implements Closeable {
             } else if(path.equals("/list") && entry.dir){
                 json(out,200,listing(entry));
             } else if((path.equals("/upload") || path.equals("/mkdir")) && entry.dir){
+                if(!fs.writable(entry)){error(out,403,"请选择可写入的存储目录");return;}
                 String name=URLDecoder.decode(h.getOrDefault("x-name",""),"UTF-8");
                 if(!valid(name)){error(out,400,"名称过长或包含不支持的字符");return;}
                 boolean dir=path.equals("/mkdir");
@@ -233,6 +241,7 @@ final class ShareServer implements Closeable {
                         ok=true;
                     } finally {if(!ok)fs.discard(created);}
                     received.incrementAndGet();
+                    fs.complete(created);
                 }
                 json(out,200,"{\"name\":"+quote(created.name)+"}");
             } else error(out,404,"请刷新目录");

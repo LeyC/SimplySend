@@ -80,3 +80,4 @@ header .bar{height:64px}.row{grid-template-columns:minmax(0,1fr) 75px 44px;paddi
 .name{gap:7px;font-size:14px}.row .plain:last-child{font-size:0;gap:0}.head span{font-size:13px}
 }
 .row button:last-child{white-space:nowrap;gap:5px;padding:5px 2px}.row .name.plain{padding:0;color:var(--ink)}.row .name.plain:hover{color:var(--blue)}
+#more{margin:14px auto}#shortcut{margin-left:16px}@media(max-width:520px){#shortcut{font-size:12px;margin-left:4px}#exit{padding-left:8px;margin-left:4px}.logo{font-size:18px;gap:5px}#online{font-size:12px}}

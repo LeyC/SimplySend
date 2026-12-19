@@ -23,7 +23,7 @@
 <path d="M32 47v21m-10-10h20M278 68v16m-8-8h16" stroke="#5b84f9" stroke-width="5" stroke-linecap="round"/></symbol>
 </defs></svg>
 <header><div class="wrap bar"><div class="logo"><svg><use href="#brand"/></svg>近传</div>
-<div id="online" hidden><span class="dot"></span>已连接手机<button id="exit" class="plain">断开</button></div>
+<div id="online" hidden><span class="dot"></span>已连接手机<button id="shortcut" class="plain" title="保存当前地址为 Windows 网页快捷方式">保存快捷方式</button><button id="exit" class="plain">断开</button></div>
 <span id="offline">局域网文件传输</span></div></header>
 <main class="wrap">
 <section id="pair">
@@ -46,7 +46,7 @@
 <label class="search"><svg><use href="#find"/></svg><input id="search" placeholder="搜索当前目录" type="search"></label></div>
 <div id="err" role="alert"></div>
 <div class="table"><div class="row head"><button data-sort="name">名称 ↑</button><button data-sort="size">大小</button><button data-sort="time">修改时间</button><span>操作</span></div>
-<div id="rows"></div></div>
+<div id="rows"></div><button id="more" class="plain" hidden>显示更多</button></div>
 </section>
 <footer>仅限可信局域网使用 · HTTP 明文传输 · 使用后请在手机上停止共享</footer>
 </main>

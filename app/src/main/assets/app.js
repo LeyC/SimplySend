@@ -8,6 +8,18 @@ const icon=name=>{
 };
 let key=sessionStorage.getItem('key')||'', path=[{id:'root'}], items=[], sort='name', sign=1, pending=null, busy=false, cancelled=false, request=0;
 const current=()=>path[path.length-1];
+let writable=true,limit=200;
+function updateControls(){
+  $('upload').disabled=$('drop').disabled=busy||!writable;
+  $('upload').hidden=$('mkdir').hidden=$('drop').hidden=!writable;
+}
+$('shortcut').onclick=()=>{
+  const link=el('a');
+  const file=new Blob(['[InternetShortcut]\r\nURL='+location.origin+'/\r\n'],{type:'application/octet-stream'});
+  link.href=URL.createObjectURL(file);link.download='近传.url';
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+};
 function reset(msg=''){
   ++request;key='';sessionStorage.removeItem('key');items=[];path=[{id:'root'}];
   $('files').hidden=$('online').hidden=$('queue').hidden=true;
@@ -45,6 +57,7 @@ async function openPath(next){
     if(serial!==request)return;
     if(current().id!==next[next.length-1].id)$('search').value='';
     path=next;current().name=dir.name;items=dir.items;
+    writable=dir.writable!==false;limit=200;updateControls();
     $('files').hidden=$('online').hidden=false;$('pair').hidden=$('offline').hidden=true;
     $('crumb').replaceChildren();
     path.forEach((d,i)=>{
@@ -68,9 +81,10 @@ function draw(){
   const q=$('search').value.trim().toLowerCase(), rows=document.createDocumentFragment();
   const result=items.filter(e=>e.name.toLowerCase().includes(q));
   result.sort((a,b)=>Number(b.dir)-Number(a.dir)||sign*(sort==='name'?byName.compare(a.name,b.name):a[sort]-b[sort]));
-  $('count').textContent=result.length+' 个项目';
+  $('count').textContent=result.length+' 个项目'+(writable?'':' · 请选择可写入的目录');
+  $('more').hidden=result.length<=limit;
   if(!result.length)rows.append(el('div','empty',q?'未找到匹配的文件':'文件夹是空的，拖入文件开始传输'));
-  for(const f of result){
+  for(const f of result.slice(0,limit)){
     const row=el('div','row'),name=el(f.dir?'button':'div','name'+(f.dir?' plain':''));
     if(f.dir){
       name.append(icon('folder'));name.onclick=()=>openPath([...path,f]);
@@ -94,7 +108,8 @@ document.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{
   draw();
 });
 $('refresh').onclick=()=>openPath(path);
-$('search').oninput=draw;
+$('more').onclick=()=>{limit+=200;draw();};
+$('search').oninput=()=>{limit=200;draw();};
 function download(id){
   const form=el('form');form.method='post';form.action='/download';
   for(const [k,v] of Object.entries({key,id})){
@@ -128,6 +143,7 @@ function send(file,dir,progress){
 function cancel(){cancelled=true;pending?.abort();}
 async function upload(files){
   if(!files.length||busy||!key)return;
+  if(!writable){$('err').textContent='请先打开可写入的存储目录';return;}
   busy=true;cancelled=false;
   const dir=current(),total=files.reduce((s,f)=>s+f.size,0);
   let done=0,ok=0;
@@ -147,7 +163,7 @@ async function upload(files){
     }catch(e){$('report').append(el('div','bad',f.name+' · '+e.message));}
     done+=f.size;pending=null;
   }
-  busy=false;$('upload').disabled=$('drop').disabled=false;
+  busy=false;updateControls();
   $('progress').textContent=(cancelled?'已取消':'传输结束')+' · '+dir.name+' · 成功 '+ok+'/'+files.length;
   $('cancel').textContent='收起';if(!cancelled)$('meter').value=100;
   if(key&&current().id===dir.id){$('search').value='';await openPath(path);}
@@ -155,7 +171,7 @@ async function upload(files){
 $('cancel').onclick=()=>{if(busy)cancel();else $('queue').hidden=true;};
 $('upload').onclick=$('drop').onclick=()=>$('pick').click();
 $('pick').onchange=e=>{upload([...e.target.files]);e.target.value='';};
-window.ondragover=e=>{e.preventDefault();if(key&&!busy)document.body.classList.add('drag');};
+window.ondragover=e=>{e.preventDefault();if(key&&!busy&&writable)document.body.classList.add('drag');};
 window.ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove('drag');};
 window.ondrop=e=>{
   e.preventDefault();document.body.classList.remove('drag');

@@ -27,6 +27,9 @@ public class AndroidTest {
     @Test public void homeAndPicker() throws Exception{
         try(var controller=Robolectric.buildActivity(Home.class).setup()){
             Home home=controller.get();
+            var volume=new org.robolectric.shadows.StorageVolumeBuilder("primary",home.getCacheDir(),
+                "Internal",android.os.Process.myUserHandle(),"mounted").setIsPrimary(true).setIsEmulated(true).build();
+            Shadows.shadowOf(home.getSystemService(android.os.storage.StorageManager.class)).addStorageVolume(volume);
             assertEquals("lan.nearbox",home.getPackageName());
             assertTrue(home.getAssets().open("index.html").read()>0);
             View page=home.getWindow().getDecorView();
@@ -41,11 +44,20 @@ public class AndroidTest {
             assertNotNull(find(page,"Documents/Transfer"));
             assertNotNull(find(page,"开启共享"));
             assertNotNull(find(page,"更换文件夹"));
+            find(page,"切换到全部共享存储").performClick();
+            Intent settings=Shadows.shadowOf(home).getNextStartedActivity();
+            assertEquals(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,settings.getAction());
+            assertEquals("package:lan.nearbox",settings.getDataString());
+            assertNotNull(find(page,"授权访问所有文件"));
+            find(page,"切换到单个文件夹").performClick();
+            assertNotNull(find(page,"Documents/Transfer"));
             controller.pause();
             try(ShareServer s=new ShareServer(java.net.InetAddress.getByName("127.0.0.1"),8,
                     new Fixture(),new java.util.HashMap<>())){
                 LanService.active=s;
+                s.alias="jc.local:"+s.port();
                 controller.resume();
+                assertNotNull(find(page,"http://"+s.alias));
                 TextView address=find(page,"http://"+s.host);
                 assertNotNull(address);
                 assertNotNull(find(page,s.code.substring(0,3)+" "+s.code.substring(3)));

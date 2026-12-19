@@ -14,6 +14,9 @@ public final class LanService extends Service {
     static volatile String message="";
     static final String STOP="lan.nearbox.stop";
     static final String PREFS="local", TREE="tree";
+    static final String ALL="allStorage";
+    private boolean all;
+    private final LocalName localName=new LocalName();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private volatile boolean closed;
     private Network network;
@@ -25,7 +28,7 @@ public final class LanService extends Service {
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,Home.class),PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,LanService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE);
         startForeground(1,new Notification.Builder(this,CHANNEL)
-            .setSmallIcon(R.drawable.arrows).setContentTitle("近传 · 正在共享文件夹")
+            .setSmallIcon(R.drawable.arrows).setContentTitle(all?"近传 · 正在共享全部共享存储":"近传 · 正在共享文件夹")
             .setContentText("点击查看地址和配对码").setOngoing(true).setContentIntent(open)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .addAction(new Notification.Action.Builder(null,"停止共享",stop).build()).build());
@@ -52,6 +55,8 @@ public final class LanService extends Service {
     private final Runnable check=new Runnable(){
         @Override public void run(){
             if(closed)return;
+            if(all && !AllStorage.granted(LanService.this)){finish("存储权限已撤销，共享已停止");return;}
+            localName.refresh(server);
             LinkAddress addr=null;
             try {addr=wifi();}catch(Exception ignored){}
             if(addr==null || server.stopped || !server.host.startsWith(addr.getAddress().getHostAddress()+":")){
@@ -66,6 +71,7 @@ public final class LanService extends Service {
     @Override public int onStartCommand(Intent i,int flags,int startId){
         if(i==null || STOP.equals(i.getAction())){finish("");return START_NOT_STICKY;}
         if(server!=null || closed)return START_NOT_STICKY;
+        all=getSharedPreferences(PREFS,0).getBoolean(ALL,false);
         try {foreground();}catch(Exception e){finish("无法启动前台服务，请检查应用权限");return START_NOT_STICKY;}
         String saved=getSharedPreferences(PREFS,0).getString(TREE,"");
         new Thread(()->{
@@ -80,12 +86,14 @@ public final class LanService extends Service {
                         web.put(file.equals("index.html")?"/":"/"+file,buf.toByteArray());
                     }
                 }
-                ShareServer ready=new ShareServer(a.getAddress(),a.getPrefixLength(),new PhoneFiles(this,Uri.parse(saved)),web);
+                ShareServer.Storage files=all?AllStorage.open(this):new PhoneFiles(this,Uri.parse(saved));
+                ShareServer ready=new ShareServer(a.getAddress(),a.getPrefixLength(),files,web);
                 ui.post(()->{
                     if(closed || server!=null){ready.close();return;}
                     server=ready;server.start();active=ready;starting=false;ui.postDelayed(check,3000);
+                    localName.start(getApplicationContext(),a.getAddress(),ready);
                 });
-            }catch(Exception e){ui.post(()->finish("启动失败，请检查 Wi-Fi、局域网权限或重新选择文件夹"));}
+            }catch(Exception e){ui.post(()->finish("启动失败，请检查 Wi-Fi、局域网和存储权限"));}
         },"NearBox start").start();
         return START_NOT_STICKY;
     }
@@ -96,6 +104,7 @@ public final class LanService extends Service {
     private void shutdown(){
         closed=true;ui.removeCallbacks(check);
         if(server!=null)server.close();
+        localName.stop();
         active=null;starting=false;stopForeground(STOP_FOREGROUND_REMOVE);
     }
     @Override public void onTimeout(int startId,int type){finish("已达到系统后台时限，请重新开启");}

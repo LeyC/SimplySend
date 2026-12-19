@@ -18,9 +18,9 @@ New-Item -ItemType Directory -Path "$run\gen","$run\classes","$run\dex",$Keys -F
 Invoke-BuildStep "$Tools\aapt2.exe" compile --dir "$src\res" -o "$run\res.zip"
 Invoke-BuildStep "$Tools\aapt2.exe" link -I $Platform --manifest "$src\AndroidManifest.xml" -A "$src\assets" --java "$run\gen" -o "$run\unsigned.apk" "$run\res.zip"
 $sources=(Get-ChildItem "$src\java","$run\gen" -Filter *.java -Recurse).FullName
-Invoke-BuildStep "$bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -bootclasspath "$Platform;$Tools\core-lambda-stubs.jar" -d "$run\classes" @sources
+Invoke-BuildStep "$bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -classpath "$PSScriptRoot\libs\*" -bootclasspath "$Platform;$Tools\core-lambda-stubs.jar" -d "$run\classes" @sources
 Invoke-BuildStep "$bin\jar.exe" cf "$run\classes.jar" -C "$run\classes" .
-Invoke-BuildStep "$bin\java.exe" -cp "$Tools\lib\d8.jar" com.android.tools.r8.D8 --min-api 26 --lib $Platform --output "$run\dex" "$run\classes.jar"
+Invoke-BuildStep "$bin\java.exe" -cp "$Tools\lib\d8.jar" com.android.tools.r8.D8 --min-api 26 --lib $Platform --output "$run\dex" "$run\classes.jar" "$PSScriptRoot\libs\jmdns.jar" "$PSScriptRoot\libs\slf4j.jar"
 Push-Location "$run\dex"
 try { Invoke-BuildStep "$Tools\aapt.exe" add "$run\unsigned.apk" classes.dex } finally {Pop-Location}
 Invoke-BuildStep "$Tools\zipalign.exe" -f 4 "$run\unsigned.apk" "$run\aligned.apk"

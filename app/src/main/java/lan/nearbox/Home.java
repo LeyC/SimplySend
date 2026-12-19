@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.*;
 import android.provider.DocumentsContract;
+import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
 import static lan.nearbox.LanService.*;
@@ -67,6 +68,27 @@ public final class Home extends Activity {
           Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
         try{startActivityForResult(intent,5);}catch(Exception e){message="未找到系统文件选择器";render();}
     }
+    private void authorize(){
+        if(Build.VERSION.SDK_INT<30){
+            requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                android.Manifest.permission.WRITE_EXTERNAL_STORAGE},9);
+            return;
+        }
+        try{
+            startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.parse("package:"+getPackageName())));
+        }catch(Exception e){
+            try{startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));}
+            catch(Exception ignored){message="请在系统设置的「所有文件访问权限」中允许近传";}
+        }
+    }
+    private void scope(boolean all){
+        if(active!=null || starting)return;
+        prefs.edit().putBoolean(ALL,all).apply();
+        message="";render();
+        if(all && !AllStorage.granted(this))authorize();
+        if(!all && prefs.getString(TREE,"").isEmpty())choose();
+    }
     @Override protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
         if(req!=5 || result!=RESULT_OK || data==null || data.getData()==null)return;
@@ -107,8 +129,10 @@ public final class Home extends Activity {
     private void render(){
         ShareServer s=active;
         String saved=prefs.getString(TREE,"");
-        boolean on=s!=null, chosen=!saved.isEmpty();
-        String state=saved+starting+message+(on?s.host+s.code+s.received.get():"");
+        boolean all=prefs.getBoolean(ALL,false);
+        boolean on=s!=null, chosen=all?AllStorage.granted(this):!saved.isEmpty();
+        String alias=on?s.alias:"";
+        String state=saved+starting+message+all+chosen+(on?s.host+alias+s.code+s.received.get():"");
         if(state.equals(last))return;last=state;
         page.removeAllViews();
         LinearLayout bar=panel(page,0,0);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -124,9 +148,13 @@ public final class Home extends Activity {
         int pale=0xffdbe6ff;
         if(on){
             label(hero,"在电脑浏览器中打开",14,pale,0,false);
-            TextView url=label(hero,"http://"+s.host,22,WHITE,8,true);
+            TextView url=label(hero,"http://"+(alias.isEmpty()?s.host:alias),22,WHITE,8,true);
             url.setMaxLines(1);url.setAutoSizeTextTypeUniformWithConfiguration(10,22,1,1);
             url.setMinHeight(dp(32));url.setTextIsSelectable(true);
+            if(!alias.isEmpty()){
+                TextView fallback=label(hero,"备用  http://"+s.host,15,pale,5,false);
+                fallback.setTextIsSelectable(true);
+            }
             label(hero,"本次配对码",14,pale,19,false);
             TextView pin=label(hero,s.code.substring(0,3)+" "+s.code.substring(3),36,WHITE,4,true);
             pin.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);pin.setLetterSpacing(.08f);
@@ -134,15 +162,19 @@ public final class Home extends Activity {
         }else{
             label(hero,"手机和电脑，轻松互传",23,WHITE,0,true);
             label(hero,"连接同一 Wi-Fi，在电脑浏览器里浏览手机文件，拖入即可上传。",15,pale,10,false);
-            button(hero,starting?"正在启动…":chosen?"开启共享":"选择共享文件夹",WHITE,BLUE,
-                v->{if(!starting){if(chosen)requestStart();else choose();}});
+            button(hero,starting?"正在启动…":chosen?"开启共享":all?"授权访问所有文件":"选择共享文件夹",WHITE,BLUE,
+                v->{if(!starting){if(chosen)requestStart();else if(all)authorize();else choose();}});
         }
         if(!message.isEmpty())label(page,message,14,0xffad4325,16,true);
         LinearLayout folder=panel(page,16,18);folder.setBackground(shape(WHITE,20));
-        label(folder,"共享文件夹",14,GREY,0,false);
-        String name=chosen?DocumentsContract.getTreeDocumentId(Uri.parse(saved)).replace("primary:","内部存储 / "):"尚未选择";
+        label(folder,"共享范围",14,GREY,0,false);
+        String name=all?"全部共享存储":chosen?DocumentsContract.getTreeDocumentId(Uri.parse(saved)).replace("primary:","内部存储 / "):"尚未选择";
         label(folder,name,17,INK,7,true);
-        if(chosen && !on && !starting)button(folder,"更换文件夹",0xffedf3ff,BLUE,v->choose());
+        if(all)label(folder,"内部存储、已挂载的存储卡和应用公开文件。不包含应用私有数据。",14,GREY,8,false);
+        if(!on && !starting){
+            button(folder,all?"切换到单个文件夹":"切换到全部共享存储",0xffedf3ff,BLUE,v->scope(!all));
+            if(!all && chosen)button(folder,"更换文件夹",0xfff4f6fa,GREY,v->choose());
+        }
         if(on)button(page,"停止共享",0xff192b4a,WHITE,v->{
             if(s.transfers.get()>0)new AlertDialog.Builder(this).setTitle("停止正在进行的传输？")
               .setMessage("未完成的传输将中断。").setNegativeButton("继续传输",null)
@@ -150,7 +182,8 @@ public final class Home extends Activity {
             else stopService(new Intent(this,LanService.class));
         });
         label(page,on?"连接提示":"使用提示",16,INK,23,true);
-        label(page,on?"电脑可用网线连接同一路由器。输入完整的 http:// 地址，配对后即可访问。":"建议在「文档」中新建一个文件夹。电脑只能访问你选中的文件夹及其子目录。",14,GREY,8,false);
+        label(page,on?"可在电脑上收藏地址。若短网址无法打开，请用数字地址。":
+            all?"首次使用请允许「管理所有文件」，返回后点「开启共享」。":"只共享当前选中的文件夹及子目录。也可以切换到全部共享存储。",14,GREY,8,false);
         label(page,"传输使用未加密的 HTTP，请只在可信的私人网络中开启，用完及时停止。",14,GREY,10,false);
     }
 }

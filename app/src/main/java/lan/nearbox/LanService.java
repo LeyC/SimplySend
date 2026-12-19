@@ -159,7 +159,11 @@ public final class LanService extends Service implements SharedPreferences.OnSha
                     if(closed || server!=null){ready.close();return;}
                     server=ready;server.start();active=ready;starting=false;ui.postDelayed(check,3000);
                     ui.postDelayed(speedTick,1000);
-                    int expiry=prefs.getInt("retention",0);if(expiry>0&&!ready.readOnly)new Thread(()->ready.expireTrash(expiry),"NearBox expiry").start();
+                    int expiry=prefs.getInt("retention",0);
+                    if(!ready.readOnly)new Thread(()->{
+                        ready.upgradeTrash();
+                        if(expiry>0)ready.expireTrash(expiry);
+                    },"NearBox trash maintenance").start();
                     refreshTile();
                     localName.start(getApplicationContext(),a.getAddress(),ready);
                 });

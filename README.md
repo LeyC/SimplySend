@@ -1,6 +1,6 @@
 # 简传 Simply Send
 
-3.1.0 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「简传-3.1-使用说明.md」。
+3.1.1 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「简传-3.1.1-使用说明.md」。
 
 ## Windows 构建
 
@@ -16,7 +16,7 @@
 
 ## 语言与图标
 
-- 包名、协议中的 nearbox 标记、密钥别名和本地存储键保留旧值以便原地升级。对外分发时将 build/NearBox.apk 复制为 SimplySend-3.1.0.apk。
+- 包名、协议中的 nearbox 标记、密钥别名和本地存储键保留旧值以便原地升级。对外分发时将 build/NearBox.apk 复制为 SimplySend-3.1.1.apk。
 - Android 使用 values 和 values-zh 中的字符串资源。Lang.java 在 Android 13 及以上调用系统应用语言功能，在旧版 Android 通过本机偏好切换。系统语言为中文时默认使用简体中文，其他语言默认使用英文。
 - language.js 管理网页界面语言和服务端提示翻译。language.css 提供宽窄屏样式。浏览器设置与 Android 端互相独立。更新网页后重新生成设备中心。
 - celadon.png 为已选青瓷绿原图。Android 和浏览器各有一份，launcher.xml 提供图标遮罩安全边距，arrows.xml 用于单色图标。
@@ -29,6 +29,7 @@
 - AllStorage.java 和 DiskFiles.java 处理全部共享存储授权、存储卷和文件读写。LocalName.java 在 Wi-Fi 上通过 mDNS 发布主机名。
 - ShareServer.java 实现受限 HTTP 接口、配对、随机条目标识及流式文件读写。FolderScan.java 负责目录统计和占用排行。
 - LocalTls.java 通过 JCA 生成每台设备的自签名证书并初始化 TLS。PhoneState.java 负责回收站索引、授权记录、日志和缩略图。QuickTile.java 负责安卓快捷开关。
+- TrashIndex.java 负责回收站恢复记录的校验与扫描。tools.js 负责目录身份比对、冲突检查、分阶段备份和回收站恢复界面。
 - app/src/main/assets 存放电脑端页面、样式及脚本。
 
 - Archives.java 通过 Zip4j 和 Commons Compress 操作压缩包。TrafficChart.java 绘制速度，PhoneState.java 写入历史流量。SettingsFile.java 仅导入导出指定字段。
@@ -43,7 +44,7 @@ npm install --no-save playwright-core
 New-Item -ItemType Directory -Force test-run
 Set-Location test-run
 node ../device-center.cjs 简传-设备中心.html
-javac -encoding UTF-8 -cp "../libs/*" -d . ../app/src/main/java/lan/nearbox/Archives.java ../test/ArchiveSamples.java ../app/src/main/java/lan/nearbox/ShareServer.java ../app/src/main/java/lan/nearbox/DiskFiles.java ../app/src/main/java/lan/nearbox/LocalTls.java ../app/src/main/java/lan/nearbox/FolderScan.java ../test/Fixture.java
+javac -encoding UTF-8 -cp "../libs/*" -d . ../app/src/main/java/lan/nearbox/Archives.java ../app/src/main/java/lan/nearbox/TrashIndex.java ../test/ArchiveSamples.java ../app/src/main/java/lan/nearbox/ShareServer.java ../app/src/main/java/lan/nearbox/DiskFiles.java ../app/src/main/java/lan/nearbox/LocalTls.java ../app/src/main/java/lan/nearbox/FolderScan.java ../test/Fixture.java
 node ../test/smoke.cjs
 node ../test/smoke.cjs --disk
 node ../test/v2.cjs
@@ -51,6 +52,9 @@ node ../test/v21.cjs
 node ../test/v22.cjs
 node ../test/v30.cjs
 node ../test/v31.cjs
+node ../test/v311.cjs
+javac -encoding UTF-8 -cp ".;../libs/*" -d . ../test/RecoveryTest.java
+java -cp ".;../libs/*" lan.nearbox.RecoveryTest
 node ../test/center.cjs
 javac -cp "../libs/*" -d . ../test/NameTest.java
 java -cp ".;../libs/*" NameTest

@@ -455,25 +455,42 @@ $('deep').onclick=()=>{
  if(q)scan(uiText('搜索 · ')+q,f=>f.name.toLowerCase().includes(q.toLowerCase()));
 };
 
-async function trashPanel(){
+async function trashPanel(report=''){
  const rows=await api('/bin'),list=el('div','binList'),bar=el('div','controls binControls'),checked=new Set();
+ const removable=rows.filter(f=>!f.unknown);
+ const notice=el('p','recoveryNotice',typeof report==='string'&&report||uiText('记录丢失时，可扫描当前共享范围。找回的项目不会自动清理。'));
+ notice.setAttribute('role','status');
+ const scanBtn=button(uiText('重建回收站'),async()=>{
+  if(working||busy)throw Error(uiText('请等待当前任务结束'));
+  if(!confirm(uiText('扫描当前共享范围并补回丢失的记录？不会自动还原或删除文件。文件较多时需要一些时间。')))return;
+  working=true;notice.textContent=uiText('正在扫描回收项，请保持共享开启…');
+  const controls=Array.from($('panelBody').querySelectorAll('button,input')).filter(b=>!b.disabled);
+  for(const b of controls)b.disabled=true;
+  let result;
+  try{result=await api('/rebuildTrash');}
+  catch(e){notice.textContent=e.message;throw e;}
+  finally{working=false;for(const b of controls)b.disabled=false;}
+  const text=uiText('新增记录 ')+result.added+uiText(' · 需命名 ')+result.unknown+uiText(' · 无法检查或重复 ')+result.missed;
+  if(notice.isConnected&&$('panel').open)await trashPanel(text);else toast(text);
+ });
+ const recovery=el('div','controls recovery');recovery.append(notice,scanBtn);
  const summary=el('p','',uiText('永久删除无法撤销。删除文件夹时，其中的所有文件和子目录也会一并删除。'));
  const all=el('input');all.type='checkbox';all.id='binAll';
  const label=el('label','',uiText('全选'));label.htmlFor='binAll';label.prepend(all);
  const chosen=button(uiText('删除所选'),()=>purge(rows.filter(f=>checked.has(f.id))),'danger');chosen.disabled=true;
- bar.append(label,chosen,button(uiText('清空回收站'),()=>purge(rows,true),'permanent'));
+ bar.append(label,chosen,button(removable.length===rows.length?uiText('清空回收站'):uiText('清空可删除项'),()=>purge(removable,true),'permanent'));
  function update(){
   chosen.disabled=checked.size===0;chosen.textContent=uiText('删除所选')+(checked.size?' ('+checked.size+')':'');
-  all.checked=checked.size===rows.length;all.indeterminate=!!checked.size&&!all.checked;
+  all.checked=checked.size===removable.length;all.indeterminate=!!checked.size&&!all.checked;
  }
  all.onchange=()=>{
-  checked.clear();if(all.checked)for(const f of rows)checked.add(f.id);
-  for(const c of list.querySelectorAll('input'))c.checked=all.checked;update();
+  checked.clear();if(all.checked)for(const f of removable)checked.add(f.id);
+  for(const c of list.querySelectorAll('input:not(:disabled)'))c.checked=all.checked;update();
  };
  async function purge(files,clear=false){
   if(!files.length||working||busy)throw Error(uiText('请等待当前任务结束'));
   const dirs=files.filter(f=>f.dir).length;
-  const question=clear?uiText('清空本共享范围回收站中的全部 ')+uiText.count(files.length,' 项？'):
+  const question=clear&&removable.length===rows.length?uiText('清空本共享范围回收站中的全部 ')+uiText.count(files.length,' 项？'):
     files.length===1?uiText('永久删除「')+files[0].name+uiText('」？'):uiText('永久删除选中的 ')+uiText.count(files.length,' 项？');
   if(!confirm(question+(dirs?uiText('\n包含 ')+uiText.count(dirs,' 个文件夹，其全部内容将被删除。'):'')+uiText('\n此操作无法撤销。')))return;
   const failures=[];let n=0;
@@ -497,11 +514,33 @@ async function trashPanel(){
   const check=el('input');check.type='checkbox';check.setAttribute('aria-label',uiText('选择 ')+f.name);
   check.onchange=()=>{if(check.checked)checked.add(f.id);else checked.delete(f.id);update();};
   info.append(el('small','',fmt(f.time)+(f.dir?uiText(' · 文件夹'):' · '+size(f.size))),el('small','',uiText('原位置 · ')+f.parent.replace(/^primary:/,uiText('内部存储 / '))));
-  const restore=button(uiText('还原'),async()=>{await api('/restore',{'X-Item':f.id});await refreshAfterEdit();await trashPanel();});
-  r.append(check,info,restore,button(uiText('彻底删除'),()=>purge([f]),'danger'));list.append(r);
+  if(f.recovered)info.append(el('small','recovered',f.unknown?uiText('原名未知 · 仅可命名还原'):uiText('已找回 · 不自动清理')));
+  const restore=button(f.unknown?uiText('命名还原'):uiText('还原'),async()=>{
+   const headers={'X-Item':f.id};
+   const ask=async message=>{
+    const name=prompt(message,f.name);
+    if(!name)return false;
+    await api('/restore',{...headers,'X-Name':encodeURIComponent(name)});return true;
+   };
+   if(f.unknown){
+    if(!await ask(uiText('无法核实原名。请为找回的项目输入新名称，文件请包含扩展名。')))return;
+   }else{
+    try{await api('/restore',headers);}
+    catch(e){
+     if(e.message!==uiText('原位置已有同名项目，请换名还原'))throw e;
+     if(!await ask(e.message))return;
+    }
+   }
+   await refreshAfterEdit();await trashPanel();
+  });
+  check.disabled=f.unknown;r.append(check,info,restore);
+  if(!f.unknown)r.append(button(uiText('彻底删除'),()=>purge([f]),'danger'));
+  list.append(r);
  }
- if(!rows.length){summary.textContent=uiText('回收站是空的');bar.hidden=true;}
- panel(uiText('回收站 · ')+rows.length,summary,bar,list);
+ if(!rows.length)summary.textContent=uiText('回收站是空的');
+ else if(!removable.length)summary.textContent=uiText('原名未知的项目不会被清空，请命名还原。');
+ bar.hidden=!removable.length;
+ panel(uiText('回收站 · ')+rows.length,recovery,summary,bar,list);
 }
 
 async function historyPanel(){
@@ -606,13 +645,6 @@ window.ondrop=async e=>{
 };
 window.onbeforeunload=e=>{if(busy||working){e.preventDefault();e.returnValue=true;}};
 
-async function signature(file){
- const parts=new Uint8Array(Math.ceil(file.size/4194304)*32);
- for(let offset=0;offset<file.size;offset+=4194304){
-  parts.set(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.slice(offset,offset+4194304).arrayBuffer())),offset/4194304*32);
- }
- return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',parts))));
-}
 function backup(){
  if(view||!writable||path.length<2){toast(uiText('先打开一个具体的可写文件夹，再选择备份与同步'));return;}
  const start=path.slice();
@@ -630,68 +662,199 @@ function backup(){
   },two?'':'primary'));
  }else options.append(el('p','',uiText('增量备份和双向同步需要 HTTPS 及支持目录读写的电脑浏览器。请在手机共享设置启用 HTTPS，核对指纹后使用 Chrome。')));
  options.append(backupZip);
- panel(uiText('备份与同步'),msg,el('p','',uiText('按内容比对，保留已替换的旧版。请勿选择电脑的磁盘根目录或有无关文件的目录。仅支持手动启动。')),options);
+ panel(uiText('备份与同步'),msg,el('p','',uiText('双向同步首次比对或无法确认目录身份时，会跳过同名不同内容的文件。')),
+  el('p','',uiText('备份先校验 SHA-256，再替换目标。电脑旧版保存在同目录，以 NB-Previous- 开头。请预留足够空间。')),options);
+}
+// A folder name is not a directory identity. Persist handles only to compare them to a
+// folder the user has just selected. Never request permission on a stored handle.
+function syncToken(){
+ return Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+}
+async function syncBinding(target,device,folder){
+ if(!device||!folder||!target.isSameEntry)return null;
+ let db;
+ try{
+  db=await new Promise((resolve,reject)=>{
+   const req=indexedDB.open('simply-send-sync-v2',1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('directories');
+   req.onsuccess=()=>resolve(req.result);
+   req.onerror=req.onblocked=()=>reject(Error('IndexedDB'));
+  });
+  const use=(mode,fn)=>new Promise((resolve,reject)=>{
+   const tx=db.transaction('directories',mode),q=fn(tx.objectStore('directories'));
+   tx.oncomplete=()=>resolve(q.result);
+   tx.onabort=tx.onerror=()=>reject(tx.error);
+  });
+  const handles=await use('readonly',s=>s.getAll());
+  const prefix='sync2:'+JSON.stringify([device,folder])+':';
+  for(const entry of handles){
+   try{if(await target.isSameEntry(entry.handle))return prefix+entry.id+':';}catch{}
+  }
+  const id=syncToken();
+  await use('readwrite',s=>s.add({id,handle:target},id));
+  return prefix+id+':';
+ }catch{return null;}finally{db?.close();}
+}
+const syncChanged=()=>Error(uiText('同步时文件发生变化，已跳过'));
+const syncHash=file=>hashLocal(file,()=>checkPause());
+async function currentFile(dir,name){
+ try{return await dir.getFileHandle(name);}
+ catch(e){if(e.name==='NotFoundError')return null;throw e;}
+}
+async function assertLocal(dir,name,handle,expected){
+ const now=await currentFile(dir,name);
+ if(!handle){if(now)throw syncChanged();return;}
+ if(!now||!await now.isSameEntry(handle)||await syncHash(await now.getFile())!==expected)throw syncChanged();
+}
+async function newSyncFile(dir,name){
+ if(await currentFile(dir,name))throw syncChanged();
+ const handle=await dir.getFileHandle(name,{create:true});
+ if((await handle.getFile()).size!==0)throw syncChanged();
+ return handle;
+}
+async function removeTemp(dir,handle,onlyEmpty=false){
+ try{
+  const current=await currentFile(dir,handle.name);
+  if(current&&await current.isSameEntry(handle)&&(!onlyEmpty||!(await current.getFile()).size))
+   await dir.removeEntry(handle.name);
+ }catch{} // A locked file may survive. This reserved name is excluded from later syncs.
+}
+// The browser writer stays uncommitted until the complete input matches the
+// phone's SHA-256 AND the destination is still the version we compared.
+async function writeChecked(stream,handle,expected,check){
+ const reader=stream.getReader(),sum=sha256State();let writer;
+ try{
+  writer=await handle.createWritable({mode:'exclusive'});
+  for(;;){
+   await checkPause();
+   const {done,value}=await reader.read();
+   if(done)break;
+   sum.update(value);await writer.write(value);
+  }
+  if(finishHash(sum)!==expected)throw Error(uiText('临时副本校验失败，未提交新文件'));
+  if(check)await check();
+  await checkPause();
+  await writer.close();writer=null;
+ }finally{
+  if(writer)await writer.abort().catch(()=>{});
+  await reader.cancel().catch(()=>{});
+ }
+}
+async function safeBackup(dir,name,remote,local,sourceHash,oldHash,signal){
+ const temp=await newSyncFile(dir,'.SimplySend-'+syncToken()+'.part');
+ let fresh=null;
+ try{
+  const res=await fetch(viewURL(remote),{signal}).catch(()=>{throw Error(uiText('传输中断'));});
+  if(!res.ok||!res.body)throw Error(uiText('无法读取手机文件'));
+  await writeChecked(res.body,temp,sourceHash).catch(e=>{
+   if(e.name==='TypeError')throw Error(uiText('传输中断'));
+   throw e;
+  });
+  const staged=await temp.getFile();
+  if(await syncHash(staged)!==sourceHash)throw Error(uiText('临时副本校验失败，未提交新文件'));
+  await assertLocal(dir,name,local,oldHash);
+  if(local){
+   // Do not overwrite the last verified PC copy if preserving the old version fails.
+   const stamp='NB-Previous-'+Date.now()+'-'+syncToken().slice(0,8)+'-';
+   const previous=await newSyncFile(dir,stamp+name);
+   try{
+    await writeChecked((await local.getFile()).stream(),previous,oldHash);
+    if(await syncHash(await previous.getFile())!==oldHash)throw syncChanged();
+   }catch(e){await removeTemp(dir,previous,true);throw e;}
+  }
+  await checkPause();
+  if(!local)fresh=await newSyncFile(dir,name);
+  const dest=local||fresh;
+  await writeChecked(staged.stream(),dest,sourceHash,async()=>{
+   if((await api('/hash',idOf(remote))).hash!==sourceHash)throw syncChanged();
+   if(local)await assertLocal(dir,name,local,oldHash);
+   else if((await fresh.getFile()).size!==0)throw syncChanged();
+  });
+  fresh=null;
+  if(await syncHash(await dest.getFile())!==sourceHash)throw Error(uiText('文件校验失败，请重新备份'));
+ }finally{
+  if(fresh)await removeTemp(dir,fresh,true);
+  await removeTemp(dir,temp);
+ }
 }
 async function runSync(start,target,two){
+ if(working||busy)throw Error(uiText('已有任务运行中'));
+ if(navigator.locks)return navigator.locks.request('simply-send-sync',{ifAvailable:true},lock=>{
+  if(!lock||working||busy)throw Error(uiText('已有任务运行中'));
+  return syncFiles(start,target,two);
+ });
+ return syncFiles(start,target,two);
+}
+async function syncFiles(start,target,two){
  working=true;cancelled=false;pause=false;paint();
- const prefix='sync:'+JSON.stringify([scope,start.slice(1).map(e=>e.name),target.name])+':';
- const status=el('strong'),errors=el('pre'),stop=button(uiText('停止任务'),()=>{cancelled=true;});
+ const ctrl=new AbortController(),device=info?.publicId;
+ const status=el('strong'),errors=el('pre'),stop=button(uiText('停止任务'),()=>{cancelled=true;ctrl.abort();pending?.abort();});
  panel(two?uiText('双向同步'):uiText('增量备份'),status,errors,stop);
- let down=0,up=0,skip=0,failed=0;
+ let down=0,up=0,skip=0,failed=0,prefix;
+ const previous=rel=>{
+  try{return prefix?localStorage.getItem(prefix+rel):null;}catch{return null;}
+ };
+ function remember(rel,digest){
+  if(!prefix)return;
+  try{localStorage.setItem(prefix+rel,digest);}catch{prefix=null;}
+ }
  async function visit(remote,local,rel){
-  if(cancelled)return;
+  await checkPause();
   const folder=await api('/list',idOf(remote));
+  if(!rel)prefix=await syncBinding(target,device,folder.syncFolder);
   const phone=new Map(folder.items.map(f=>[f.name,f])),pc=new Map();
-  for await(const [name,handle] of local.entries())if(!name.startsWith('NB-Previous-'))pc.set(name,handle);
-  const names=[...new Set([...phone.keys(),...(two?[...pc.keys()]:[])])];
+  for await(const [name,handle] of local.entries())pc.set(name,handle);
+  const names=new Set([...phone.keys(),...(two?pc.keys():[])]);
   for(const name of names){
    if(cancelled)return;
+   if(name.startsWith('NB-Previous-')||/^\.SimplySend-[0-9a-f]{32}\.part$/i.test(name)){
+    if(phone.has(name)){failed++;errors.textContent+=rel+name+' · '+uiText('保留文件名，已跳过')+'\n';}
+    continue;
+   }
    const pathName=rel+name;
    status.textContent=uiText('已下载 ')+down+uiText(' · 已上传 ')+up+uiText(' · 正在比对 ')+pathName;
    try{
     const r=phone.get(name),l=pc.get(name);
     if(r&&l&&r.dir!==(l.kind==='directory'))throw Error(uiText('目录和文件重名'));
     if(r?.dir||l?.kind==='directory'){
+     if(!l){
+      try{await local.getDirectoryHandle(name);throw syncChanged();}catch(e){if(e.name!=='NotFoundError')throw e;}
+     }
      const d=r||await api('/mkdir',{...idOf(remote),'X-Name':encodeURIComponent(name)});
+     if(d.name!==name)throw syncChanged();
      await visit(d,l||await local.getDirectoryHandle(name,{create:true}),pathName+'/');continue;
     }
-    const mark=prefix+pathName,base=localStorage.getItem(mark);
-    const file=l?await l.getFile():null;
-    const a=r?(await api('/signature',idOf(r))).hash:null,b=file?await signature(file):null;
-    if(cancelled)return;
-    if(a===b){skip++;localStorage.setItem(mark,a);continue;}
+    const base=previous(pathName),file=l?await l.getFile():null;
+    const a=r?(await api('/hash',idOf(r))).hash:null,b=file?await syncHash(file):null;
+    await checkPause();
+    if(a===b){skip++;remember(pathName,a);continue;}
     if(two&&a&&b&&a!==base&&b!==base)throw Error(uiText('同名内容冲突，保留两边原件'));
     if(!r||(two&&b&&a===base)){
-      const result=await transfer(file,remote.id,()=>{},r?'replace':'skip');
-      if(result.skipped||result.name!==name)throw Error(uiText('目标已变化'));
-      up++;localStorage.setItem(mark,b);
+      await assertLocal(local,name,l,b);
+      const result=await transfer(file,remote.id,()=>{},r?'replace':'skip',null,{dest:a,source:b});
+      if(result.skipped||result.name!==name)throw syncChanged();
+      up++;remember(pathName,b);
     }else{
-      if(l){
-        const prev=await local.getFileHandle('NB-Previous-'+Date.now()+'-'+name,{create:true});
-        await file.stream().pipeTo(await prev.createWritable());
-      }else{
-        try{await local.getFileHandle(name);throw Error(uiText('目标存在大小写冲突'));}catch(e){if(e.name!=='NotFoundError')throw e;}
-      }
-      const res=await fetch(viewURL(r));if(!res.ok)throw Error(uiText('无法读取手机文件'));
-      const dest=l||await local.getFileHandle(name,{create:true});
-      await res.body.pipeTo(await dest.createWritable());
-      if(await signature(await dest.getFile())!==a)throw Error(uiText('文件校验失败，请重新备份'));
-      down++;localStorage.setItem(mark,a);
+      await safeBackup(local,name,r,l,a,b,ctrl.signal);
+      down++;remember(pathName,a);
     }
-   }catch(e){failed++;errors.textContent+=pathName+' · '+e.message+'\n';}
+   }catch(e){if(cancelled)return;failed++;errors.textContent+=pathName+' · '+e.message+'\n';}
   }
  }
  try{await visit(start[start.length-1],target,'');}
- catch(e){errors.textContent+=e.message;failed++;}
+ catch(e){if(!cancelled){errors.textContent+=e.message;failed++;}}
  finally{
+  if(!prefix&&!cancelled)errors.textContent+=uiText('未能保存目录身份，下次双向同步将按首次比对处理');
   working=false;stop.remove();status.textContent=(cancelled?uiText('已停止'):uiText('已结束'))+uiText(' · 下载 ')+down+uiText(' · 上传 ')+up+uiText(' · 相同 ')+skip+uiText(' · 冲突或失败 ')+failed;
   folderSizes.clear();toast(status.textContent);await openPath(start);
  }
 }
+
 const night=matchMedia('(prefers-color-scheme:dark)');
 function themeChanged(){document.body.classList.toggle('night',document.body.dataset.theme==='auto'&&night.matches);if(typeof applyOptions==='function')applyOptions();}
 themeChanged();night.onchange=themeChanged;
 new MutationObserver(themeChanged).observe(document.body,{attributes:true,attributeFilter:['data-theme']});
+
 
 
 

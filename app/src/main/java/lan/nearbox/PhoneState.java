@@ -52,6 +52,7 @@ final class PhoneState extends ShareServer.State {
         return line.toString()+Lang.text(ctx, R.string.msg_includes_previews_and_transfers_since_the);
     }
     @Override String get(String name){return prefs.getString(name,"");}
+    @Override boolean commitBin(String name,String value){return prefs.edit().putString(name,value).commit();}
     @Override void put(String name,String value){
         SharedPreferences.Editor editor=prefs.edit().putString(name,value);
         if(name.startsWith("bin:"))editor.commit();else editor.apply();

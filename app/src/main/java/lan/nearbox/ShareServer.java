@@ -51,6 +51,7 @@ final class ShareServer implements Closeable {
         final Map<String,String> map=new ConcurrentHashMap<>();
         String get(String name){return map.getOrDefault(name,"");}
         void put(String name,String value){map.put(name,value);}
+        boolean commitBin(String name,String value){put(name,value);return true;}
         byte[] thumbnail(Storage fs,Entry e)throws IOException{return null;}
     }
     final State state;
@@ -63,8 +64,11 @@ final class ShareServer implements Closeable {
     private final ThreadLocal<Socket> current=new ThreadLocal<>();
     final List<String> notes=new CopyOnWriteArrayList<>();
     private final Map<String,Part> parts=new ConcurrentHashMap<>();
-    private static final String BIN="NBTrash-",PART="NBPart-";
-    private static class Part{Entry dir,tmp;String name,mode,actual,owner,sha;long size,offset;boolean skipped;}
+    private static final String BIN=TrashIndex.PREFIX,PART="NBPart-";
+    private final AtomicBoolean rebuilding=new AtomicBoolean();
+    private static class Part{Entry dir,tmp;String name,mode,actual,owner,sha,base;long size,offset;boolean skipped;}
+    private static final class Changed extends IOException{}
+    private static final class RestoreCollision extends IOException{}
     private final Map<String,String> receipts=Collections.synchronizedMap(new LinkedHashMap<String,String>(){
         protected boolean removeEldestEntry(Map.Entry<String,String> e){return size()>1024;}
     });
@@ -203,6 +207,7 @@ final class ShareServer implements Closeable {
             .append(",\"storageLabel\":").append(fs instanceof DiskFiles && (dir.id.equals("volumes") || dir.id.equals(seen.get("root").id)))
             .append(",\"total\":").append(capacity[0]).append(",\"free\":").append(capacity[1])
             .append(",\"scope\":").append(quote(scope))
+            .append(",\"syncFolder\":").append(quote(stableFolderId(dir)))
             .append(",\"writable\":").append(!readOnly&&fs.writable(dir)).append(",\"items\":[");
         boolean first=true;
         for(Entry e:fs.list(dir)){
@@ -257,12 +262,24 @@ final class ShareServer implements Closeable {
     }
     static boolean internal(String s){return s.startsWith(BIN)||s.startsWith(PART);}
     private static String pack(String s){return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes(s));}
-    private static String unpack(String s){return new String(Base64.getUrlDecoder().decode(s),StandardCharsets.UTF_8);}
     private static String decoded(Map<String,String> h,String field)throws IOException{
         return URLDecoder.decode(h.getOrDefault(field,""),"UTF-8");
     }
     private static String hash(byte[] data)throws Exception{
         return Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(data));
+    }
+    private String stableFolderId(Entry dir)throws IOException{
+        try{return hash(bytes(scope+"\n"+dir.id));}catch(Exception e){throw new IOException(e);}
+    }
+    private String stableDigest(Entry file)throws IOException{
+        try{
+            Entry before=fs.stat(file);
+            if(before.dir)throw new Changed();
+            String sha=digest(before);
+            Entry after=fs.stat(before);
+            if(before.size!=after.size||before.time!=after.time||!before.name.equals(after.name))throw new Changed();
+            return sha;
+        }catch(IOException ex){throw ex;}catch(Exception ex){throw new IOException(ex);}
     }
     private String digest(Entry e)throws Exception{
         MessageDigest d=MessageDigest.getInstance("SHA-256");
@@ -333,8 +350,8 @@ final class ShareServer implements Closeable {
     private void guardFolder(Entry e)throws IOException{
         if(!e.dir)return;
         for(String row:state.get(binKey()).split("\n")){
-            String[] f=row.split(" ");
-            if(f.length==7&&unpack(f[2]).startsWith(e.id+"/"))throw new IOException();
+            TrashIndex t=TrashIndex.parse(row);
+            if(t!=null&&t.path.startsWith(e.id+"/"))throw new IOException();
         }
         for(Part p:parts.values())if(p.actual==null&&p.tmp!=null&&p.tmp.id.startsWith(e.id+"/"))throw new IOException();
     }
@@ -346,13 +363,107 @@ final class ShareServer implements Closeable {
         }
     }
     private String binKey(){return "bin:"+scope;}
+    private void saveBin(String value)throws IOException{
+        if(!state.commitBin(binKey(),value))throw new IOException();
+    }
     private synchronized String trash(Entry e)throws IOException{
+        return trash(e,null);
+    }
+    private synchronized String trash(Entry e,String expected)throws IOException{
         Entry p=parent(e);
+        e=fs.stat(e);
+        if(!valid(e.name))throw new IOException();
         String id=token();
-        Entry hidden=fs.relocate(e,p,p,BIN+id);
-        String record=id+" "+pack(p.id)+" "+pack(hidden.id)+" "+pack(e.name)+" "+e.dir+" "+e.size+" "+System.currentTimeMillis();
-        state.put(binKey(),record+"\n"+state.get(binKey()));
+        String before=state.get(binKey());
+        long time=System.currentTimeMillis();
+        Entry marker=new TrashIndex(id,e.name,p.id,"",e.dir,e.size,time,"").write(fs,p);
+        Entry hidden;
+        try{
+            if(expected!=null&&!expected.equals(stableDigest(e)))throw new Changed();
+            if(stopped||readOnly)throw new IOException();
+            hidden=fs.relocate(e,p,p,BIN+id);
+        }
+        catch(IOException|RuntimeException failed){
+            // A provider may fail to return the new URI even after moving the file.
+            try{if(fs.stat(e).name.equals(e.name)&&child(p,BIN+id)==null)TrashIndex.discard(fs,marker);}
+            catch(Exception ignored){}
+            throw failed;
+        }
+        TrashIndex t=new TrashIndex(id,e.name,p.id,hidden.id,e.dir,e.size,time,"");
+        try{
+            if(!t.matches(hidden))throw new IOException();
+            saveBin(t.row()+"\n"+before);
+        }catch(IOException|RuntimeException failure){
+            try{
+                if(child(p,e.name)==null){
+                    fs.relocate(hidden,p,p,e.name);
+                    TrashIndex.discard(fs,marker);
+                    state.commitBin(binKey(),before);
+                }
+            }catch(Exception ignored){} // Keep the recovery record if rollback is impossible.
+            throw failure;
+        }
         invalidate(e);log("移入回收站",e.name);return id;
+    }
+    // Older installations kept the original name only in SharedPreferences.
+    void upgradeTrash(){
+        if(readOnly)return;
+        Map<String,Set<String>> existing=new HashMap<>();
+        for(String row:state.get(binKey()).split("\n")){
+            if(stopped||readOnly)return;
+            TrashIndex t=TrashIndex.parse(row);
+            if(t==null||!t.flag.isEmpty()||!valid(t.name))continue;
+            synchronized(this){
+                try{
+                    Entry p=fs.stat(new Entry(t.parent,"",true,0,0));
+                    if(!fs.writable(p))continue;
+                    Set<String> names=existing.get(p.id);
+                    if(names==null){
+                        names=new HashSet<>();
+                        for(Entry c:fs.list(p))if(c.name.startsWith(BIN+"meta-"))names.add(c.name);
+                        existing.put(p.id,names);
+                    }
+                    if(!names.add(TrashIndex.marker(t.id)))continue;
+                    Entry item=fs.stat(new Entry(t.path,"",t.dir,0,0));
+                    if(t.matches(item))t.write(fs,p);
+                }catch(Exception ignored){} // Offline volumes can be retried next time.
+            }
+        }
+    }
+    private String rebuildTrash(String key)throws IOException{
+        if(!rebuilding.compareAndSet(false,true))throw new IOException();
+        try{
+            TrashIndex.Scan scan=new TrashIndex.Scan();
+            scan.walk(fs,seen.get("root"),0,()->stopped||readOnly||!devices.containsKey(key)||Thread.currentThread().isInterrupted());
+            int added=0,unknown=0;
+            synchronized(this){
+                if(stopped||readOnly||!devices.containsKey(key))throw new InterruptedIOException();
+                String current=state.get(binKey());
+                Map<String,TrashIndex> known=new LinkedHashMap<>();
+                for(String row:current.split("\n")){
+                    TrashIndex t=TrashIndex.parse(row);
+                    if(t!=null)known.putIfAbsent(t.id,t);
+                }
+                for(TrashIndex t:scan.items.values()){
+                    TrashIndex old=known.get(t.id);
+                    if(old!=null&&old.path.equals(t.path)&&old.parent.equals(t.parent)&&old.dir==t.dir&&
+                       valid(old.name)&&(!old.flag.equals("U")||t.flag.equals("U")))continue;
+                    try{
+                        Entry item=fs.stat(new Entry(t.path,"",t.dir,0,0));
+                        if(!t.matches(item)){scan.missed++;continue;}
+                    }catch(IOException|SecurityException e){scan.missed++;continue;}
+                    known.put(t.id,t);
+                    if(t.flag.equals("U"))unknown++;
+                    added++;
+                }
+                if(added>0){
+                    StringBuilder records=new StringBuilder();
+                    for(TrashIndex t:known.values())records.append(t.row()).append('\n');
+                    saveBin(records.toString());
+                }
+            }
+            return "{\"added\":"+added+",\"unknown\":"+unknown+",\"missed\":"+scan.missed+"}";
+        }finally{rebuilding.set(false);}
     }
     private String displayFolder(String id){
         Entry root=seen.get("root");
@@ -364,31 +475,50 @@ final class ShareServer implements Closeable {
     private synchronized String trashList(){
         StringJoiner list=new StringJoiner(",","[","]");
         for(String row:state.get(binKey()).split("\n")){
-            String[] f=row.split(" ");
-            if(f.length==7)list.add("{\"id\":"+quote(f[0])+",\"name\":"+quote(unpack(f[3]))+",\"dir\":"+f[4]+",\"size\":"+f[5]+",\"time\":"+f[6]+",\"parent\":"+quote(displayFolder(unpack(f[1])))+"}");
+            TrashIndex t=TrashIndex.parse(row);
+            if(t!=null)list.add("{\"id\":"+quote(t.id)+",\"name\":"+quote(t.name)+",\"dir\":"+t.dir+
+                ",\"size\":"+t.size+",\"time\":"+t.time+",\"parent\":"+quote(displayFolder(t.parent))+
+                ",\"recovered\":"+!t.flag.isEmpty()+",\"unknown\":"+t.flag.equals("U")+"}");
         }
         return list.toString();
     }
     private synchronized void restore(String id,boolean purge)throws IOException{
+        restore(id,purge,"");
+    }
+    private synchronized void restore(String id,boolean purge,String requested)throws IOException{
         for(String row:state.get(binKey()).split("\n")){
-            String[] f=row.split(" ");
-            if(f.length!=7||!id.equals(f[0]))continue;
-            Entry p=fs.stat(new Entry(unpack(f[1]),"",true,0,0));
-            Entry hidden=fs.stat(new Entry(unpack(f[2]),"",Boolean.parseBoolean(f[4]),0,0));
-            String name=unpack(f[3]);
-            if(!hidden.id.equals(unpack(f[2]))||hidden.dir!=Boolean.parseBoolean(f[4])||
-                !(hidden.name.equals(BIN+id)||hidden.name.startsWith(BIN+id+".")))throw new IOException();
+            TrashIndex t=TrashIndex.parse(row);
+            if(t==null||!t.id.equals(id))continue;
+            if(t.flag.equals("U")&&(purge||requested.isEmpty()))throw new IOException();
+            Entry p=fs.stat(new Entry(t.parent,"",true,0,0));
+            Entry hidden=fs.stat(new Entry(t.path,"",t.dir,0,0));
+            String name=requested.isEmpty()?t.name:requested;
+            if(!t.matches(hidden)||!fs.writable(p))throw new IOException();
+            Entry actual=child(p,hidden.name);
+            if(actual==null||!actual.id.equals(hidden.id))throw new IOException();
             if(purge){
-                if(!fs.writable(p))throw new IOException();
+                if(hidden.dir)guardNestedTrash(hidden,0);
                 fs.purge(hidden);
             }else{
-                if(child(p,name)!=null)throw new IOException();
+                if(!valid(name))throw new IOException();
+                if(child(p,name)!=null)throw new RestoreCollision();
                 fs.relocate(hidden,p,p,name);
             }
-            state.put(binKey(),state.get(binKey()).replace(row+"\n",""));
+            t.clean(fs,p,hidden);
+            String remaining=(state.get(binKey())+"\n").replace(row+"\n","").trim();
+            saveBin(remaining.isEmpty()?"":remaining+"\n");
             log(purge?"清除":"还原",name);return;
         }
         throw new IOException();
+    }
+    // A parent folder can be trashed after its old index has been lost. Never
+    // recursively erase an independent recycled child along with its parent.
+    private void guardNestedTrash(Entry folder,int depth)throws IOException{
+        if(depth>128||stopped)throw new IOException();
+        for(Entry e:fs.list(folder)){
+            if(TrashIndex.isPayload(e.name))throw new IOException();
+            if(e.dir)guardNestedTrash(e,depth+1);
+        }
     }
     private Entry duplicate(Entry e,Entry target,int depth)throws IOException{
         if(depth>80||stopped||!valid(e.name))throw new IOException();
@@ -406,8 +536,8 @@ final class ShareServer implements Closeable {
         if(readOnly||days<=0)return;
         for(String line:state.get(binKey()).split("\n")){
             if(stopped)return;
-            String[] a=line.split(" ");
-            try{if(a.length==7&&Long.parseLong(a[6])<System.currentTimeMillis()-days*86400000L)restore(a[0],true);}
+            TrashIndex t=TrashIndex.parse(line);
+            try{if(t!=null&&t.flag.isEmpty()&&t.time>0&&t.time<System.currentTimeMillis()-days*86400000L)restore(t.id,true);}
             catch(Exception ignored){}
         }
     }
@@ -460,6 +590,9 @@ final class ShareServer implements Closeable {
         p.sha=h.getOrDefault("x-sha256","");
         if(!p.sha.matches("[A-Za-z0-9+/]{43}="))throw new BadHash();
         p.size=Long.parseLong(h.get("x-size"));p.mode=h.getOrDefault("x-policy","keep");
+        p.base=h.get("x-sync-base");
+        if(p.base!=null&&!("new".equals(p.base)?"skip".equals(p.mode):
+            "replace".equals(p.mode)&&p.base.matches("[A-Za-z0-9+/]{43}=")))throw new Changed();
         if(!valid(p.name)||p.size<0)throw new IOException();
         if("skip".equals(p.mode)&&child(dir,p.name)!=null){p.actual=p.name;p.offset=p.size;p.skipped=true;}
         else p.tmp=fs.create(dir,PART+token()+".part",false);
@@ -469,11 +602,18 @@ final class ShareServer implements Closeable {
         Entry tmp=fs.stat(p.tmp);
         if(tmp.size!=p.size)throw new IOException();
         Entry old=child(p.dir,p.name);String recycled=null;
+        // Compare under the same lock as the rename. An earlier listing is not consent to replace a newer file.
+        if(p.base!=null){
+            if("new".equals(p.base)){
+                if(old!=null)throw new Changed();
+            }else if(old==null||old.dir||!old.name.equals(p.name))throw new Changed();
+            if(stopped)throw new IOException();
+        }
         if(old!=null && "skip".equals(p.mode)){discardPart(p);p.actual=old.name;p.skipped=true;return;}
         String dest=p.name;
         if(old!=null && "replace".equals(p.mode)){
             if(old.dir)throw new IOException();
-            parents.put(old.id,p.dir);recycled=trash(old);
+            parents.put(old.id,p.dir);recycled=trash(old,p.base);
         }else if(old!=null){
             int dot=p.name.lastIndexOf('.');
             String base=dot>0?p.name.substring(0,dot):p.name,ext=dot>0?p.name.substring(dot):"";
@@ -694,12 +834,14 @@ final class ShareServer implements Closeable {
                 }
                 json(out,200,"{\"hash\":"+quote(Base64.getEncoder().encodeToString(full.digest()))+"}");
             }else if(path.equals("/hash")&&!entry.dir){
-                json(out,200,"{\"hash\":"+quote(digest(entry))+"}");
+                json(out,200,"{\"hash\":"+quote(stableDigest(entry))+"}");
             }else if(path.equals("/bin")){
                 json(out,200,trashList());
+            }else if(path.equals("/rebuildTrash")){
+                json(out,200,rebuildTrash(key));
             }else if(path.equals("/restore")||path.equals("/purge")){
                 if(path.equals("/purge")&&!"permanent".equals(h.get("x-confirm"))){error(out,400,"需要确认永久删除");return;}
-                restore(h.get("x-item"),path.equals("/purge"));json(out,200,"{}");
+                restore(h.get("x-item"),path.equals("/purge"),decoded(h,"x-name"));json(out,200,"{}");
             }else if(path.matches("/(rename|copy|move|trash)")){
                 String action=edit(path,entry,h.get("x-target"),decoded(h,"x-name"),key);json(out,200,"{\"undo\":"+quote(action)+"}");
             }else if(path.matches("/(begin|chunk|abort)")&&entry.dir){
@@ -752,6 +894,8 @@ final class ShareServer implements Closeable {
                 if(dir){Change c=new Change();c.op=path;c.dest=entry;c.original=c.after=created;undoId=record(c,key);}
                 json(out,200,"{\"undo\":"+quote(undoId)+",\"name\":"+quote(created.name)+",\"id\":"+quote(remember(created))+"}");
             } else error(out,404,"请刷新目录");
+        } catch(RestoreCollision e){error(out,409,"原位置已有同名项目，请换名还原");
+        } catch(Changed e){error(out,409,"同步时文件发生变化，已跳过");
         } catch(Archives.Problem e){error(out,400,e.getMessage());
         } catch(BadHash e){
             error(out,422,"SHA-256 校验失败，未替换原文件");

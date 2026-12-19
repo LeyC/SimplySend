@@ -48,10 +48,14 @@ function sendBlock(dir,id,blob,offset,progress,j,last){
   x.onerror=x.ontimeout=x.onabort=()=>reject(Error(uiText('传输中断')));x.send(blob);
  });
 }
-async function transfer(file,dir,progress,mode,j){
+async function transfer(file,dir,progress,mode,j,guard){
  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
  const checksum=await hashFile(file,j);
  const h={'X-Id':dir,'X-Job':id,'X-Name':encodeURIComponent(file.name),'X-Size':file.size,'X-Policy':mode,'X-SHA256':checksum};
+ if(guard){
+  if(guard.source!==checksum)throw Error(uiText('同步时文件发生变化，已跳过'));
+  h['X-Sync-Base']=guard.dest||'new';
+ }
  if(j)j.checksum=checksum;
  let info,attempt=0;
  try{
@@ -69,7 +73,7 @@ async function transfer(file,dir,progress,mode,j){
    }catch(e){
     info=null;
     if(j?j.cancelled||j.paused:cancelled||pause)continue;
-    if(!key||!(/传输中断|无法连接手机/.test(e.message)))throw e;
+    if(!key||![uiText('传输中断'),uiText('无法连接手机，请检查 Wi-Fi 和共享状态')].includes(e.message))throw e;
     if(++attempt>3){
       if(!j)throw e;
       j.phase=uiText('等待网络恢复');freezeJob(j,true);attempt=0;

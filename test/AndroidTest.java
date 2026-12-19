@@ -1,0 +1,67 @@
+package lan.nearbox;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.*;
+import org.robolectric.*;
+import org.robolectric.annotation.*;
+import android.content.*;
+import android.view.*;
+import android.widget.*;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=35)
+public class AndroidTest {
+    static TextView find(View v,String s){
+        if(v instanceof TextView && ((TextView)v).getText().toString().contains(s))return (TextView)v;
+        if(v instanceof ViewGroup){
+            ViewGroup g=(ViewGroup)v;
+            for(int i=0;i<g.getChildCount();i++){
+                TextView t=find(g.getChildAt(i),s); if(t!=null)return t;
+            }
+        }
+        return null;
+    }
+    @Test public void homeAndPicker() throws Exception{
+        try(var controller=Robolectric.buildActivity(Home.class).setup()){
+            Home home=controller.get();
+            assertEquals("lan.nearbox",home.getPackageName());
+            assertTrue(home.getAssets().open("index.html").read()>0);
+            View page=home.getWindow().getDecorView();
+            find(page,"选择共享文件夹").performClick();
+            Intent pick=Shadows.shadowOf(home).getNextStartedActivity();
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE,pick.getAction());
+            assertTrue(pick.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY,false));
+            controller.pause();
+            home.getSharedPreferences(LanService.PREFS,0).edit().putString(LanService.TREE,
+                DocumentsContract.buildTreeDocumentUri(PhoneFiles.LOCAL,"primary:Documents/Transfer").toString()).commit();
+            controller.resume();
+            assertNotNull(find(page,"Documents/Transfer"));
+            assertNotNull(find(page,"开启共享"));
+            assertNotNull(find(page,"更换文件夹"));
+            controller.pause();
+            try(ShareServer s=new ShareServer(java.net.InetAddress.getByName("127.0.0.1"),8,
+                    new Fixture(),new java.util.HashMap<>())){
+                LanService.active=s;
+                controller.resume();
+                TextView address=find(page,"http://"+s.host);
+                assertNotNull(address);
+                assertNotNull(find(page,s.code.substring(0,3)+" "+s.code.substring(3)));
+                assertNull(find(page,"更换文件夹"));
+                find(page,"停止共享").performClick();
+                assertEquals(LanService.class.getName(),
+                    Shadows.shadowOf(home).getNextStoppedService().getComponent().getClassName());
+            }finally{LanService.active=null;}
+        }
+    }
+    @Test public void notification() throws Exception{
+        var controller=Robolectric.buildService(LanService.class).create();
+        LanService service=controller.get();
+        var method=LanService.class.getDeclaredMethod("foreground");
+        method.setAccessible(true);method.invoke(service);
+        assertNotNull(Shadows.shadowOf(service).getLastForegroundNotification());
+        controller.destroy();
+    }
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>近传 · 局域网文件传输</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body>
+<svg width="0" height="0" class="sprites" aria-hidden="true"><defs>
+<symbol id="brand" viewBox="0 0 64 64"><rect width="64" height="64" rx="17" fill="#285be8"/><path d="M14 23H48L39 14M50 41H16L25 50" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 16V3m-6 6 6-6 6 6M3 15v5h18v-5"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 15v5h18v-5"/></symbol>
+<symbol id="new" viewBox="0 0 24 24"><path d="M2 18V5q0-1 1-1h6l3 3h9q1 0 1 1v10q0 2-2 2H4q-2 0-2-2zM12 10v7m-3.5-3.5h7"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10a8.3 8.3 0 1 0-.5 6M20 4v6h-6"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.6"/><path d="M15 15l6 6"/></symbol>
+<symbol id="folder" viewBox="0 0 32 32"><path fill="#e3a12a" d="M2 8Q2 5 5 5h8l3 3h11q3 0 3 3v12q0 4-4 4H6q-4 0-4-4Z"/><rect x="2" y="11" width="28" height="16" rx="3" fill="#ffc857"/></symbol>
+<symbol id="art" viewBox="0 0 320 250">
+<ellipse cx="159" cy="211" rx="108" ry="12" fill="#244cc4" opacity=".15"/>
+<g transform="rotate(-8 155 125)">
+<path fill="#244dc3" d="M55 186V66Q55 51 70 51h59l20 19h98q14 0 14 14v102q0 15-15 15H70q-15 0-15-15"/>
+<g transform="rotate(18 184 100)"><rect x="148" y="22" width="95" height="123" rx="11" fill="#ffcb63"/><circle cx="216" cy="47" r="11" fill="#fff0c0"/><path fill="#ffac3e" d="M148 94l33-37 35 32 13-11 14 14v45h-95Z"/></g>
+<rect x="79" y="69" width="147" height="116" rx="10" fill="#fff"/><path d="M96 87h66m-66 13h102" stroke="#bed0ff" stroke-width="6" stroke-linecap="round"/>
+<path fill="#497aff" d="M38 125q-2-14 12-14h199q11 0 12 12l7 65q1 15-13 15H66q-12 0-14-13Z"/>
+<path d="M116 145h66l-15-15m20 41h-66l15 15" fill="none" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</g><circle cx="255" cy="171" r="34" fill="#52dfb7"/><path d="M255 186v-30m-13 13 13-13 13 13" stroke="#103e57" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M32 47v21m-10-10h20M278 68v16m-8-8h16" stroke="#5b84f9" stroke-width="5" stroke-linecap="round"/></symbol>
+</defs></svg>
+<header><div class="wrap bar"><div class="logo"><svg><use href="#brand"/></svg>近传</div>
+<div id="online" hidden><span class="dot"></span>已连接手机<button id="exit" class="plain">断开</button></div>
+<span id="offline">局域网文件传输</span></div></header>
+<main class="wrap">
+<section id="pair">
+<div class="art"><svg><use href="#art"/></svg></div>
+<form id="login">
+<h1>连接你的手机</h1><p>输入手机「近传」上显示的 6 位配对码</p>
+<label for="code">配对码</label>
+<input id="code" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000 000" autofocus required>
+<button class="primary" id="connect">连接手机 <span>→</span></button>
+<div id="warning" role="alert"></div>
+</form></section>
+<section id="files" hidden>
+<div class="heading"><div><h1>手机文件</h1><nav id="crumb"></nav></div>
+<div class="controls"><button id="mkdir"><svg><use href="#new"/></svg>新建文件夹</button>
+<button class="primary" id="upload"><svg><use href="#up"/></svg>上传文件</button></div></div>
+<input type="file" multiple hidden id="pick">
+<button id="drop"><svg class="artwork"><use href="#art"/></svg><span><strong>拖放文件到这里，或 <b>选择文件</b></strong><small>上传到当前目录 · 支持多选 · 同名自动保留两份</small></span></button>
+<div id="queue" hidden><div class="bar"><strong id="progress" role="status"></strong><button class="plain" id="cancel">取消上传</button></div><progress id="meter" max="100" value="0"></progress><div id="report"></div></div>
+<div class="bar tools"><div><strong id="count"></strong><button class="plain" id="refresh" title="刷新目录" aria-label="刷新目录"><svg><use href="#refresh"/></svg></button></div>
+<label class="search"><svg><use href="#find"/></svg><input id="search" placeholder="搜索当前目录" type="search"></label></div>
+<div id="err" role="alert"></div>
+<div class="table"><div class="row head"><button data-sort="name">名称 ↑</button><button data-sort="size">大小</button><button data-sort="time">修改时间</button><span>操作</span></div>
+<div id="rows"></div></div>
+</section>
+<footer>仅限可信局域网使用 · HTTP 明文传输 · 使用后请在手机上停止共享</footer>
+</main>
+<dialog id="dialog"><form id="folderForm"><h2>新建文件夹</h2><input id="folderName" required placeholder="输入文件夹名称" maxlength="240"><div class="controls"><button type="button" id="dismiss">取消</button><button class="primary">创建</button></div></form></dialog>
+</body></html>

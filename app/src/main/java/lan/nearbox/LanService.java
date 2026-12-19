@@ -1,0 +1,104 @@
+package lan.nearbox;
+
+import android.app.*;
+import android.content.*;
+import android.net.*;
+import android.os.*;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+
+public final class LanService extends Service {
+    static volatile ShareServer active;
+    static volatile boolean starting;
+    static volatile String message="";
+    static final String STOP="lan.nearbox.stop";
+    static final String PREFS="local", TREE="tree";
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private volatile boolean closed;
+    private Network network;
+    private ShareServer server;
+    private static final String CHANNEL="sharing";
+    private void foreground(){
+        NotificationManager nm=getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL,"局域网共享",NotificationManager.IMPORTANCE_LOW));
+        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,Home.class),PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,LanService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE);
+        startForeground(1,new Notification.Builder(this,CHANNEL)
+            .setSmallIcon(R.drawable.arrows).setContentTitle("近传 · 正在共享文件夹")
+            .setContentText("点击查看地址和配对码").setOngoing(true).setContentIntent(open)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .addAction(new Notification.Action.Builder(null,"停止共享",stop).build()).build());
+    }
+    private LinkAddress wifi(){
+        ConnectivityManager cm=getSystemService(ConnectivityManager.class);
+        for(Network n:cm.getAllNetworks()){
+            if(network!=null && !network.equals(n))continue;
+            NetworkCapabilities cap=cm.getNetworkCapabilities(n);
+            if(cap==null || !cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+               || !cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN))continue;
+            LinkProperties props=cm.getLinkProperties(n);
+            if(props==null)continue;
+            for(LinkAddress link:props.getLinkAddresses()){
+                InetAddress a=link.getAddress();
+                if(a instanceof Inet4Address && !a.isLoopbackAddress() && !a.isLinkLocalAddress() &&
+                    link.getPrefixLength()>0 && link.getPrefixLength()<=30){
+                    network=n;return link;
+                }
+            }
+        }
+        return null;
+    }
+    private final Runnable check=new Runnable(){
+        @Override public void run(){
+            if(closed)return;
+            LinkAddress addr=null;
+            try {addr=wifi();}catch(Exception ignored){}
+            if(addr==null || server.stopped || !server.host.startsWith(addr.getAddress().getHostAddress()+":")){
+                finish("网络已变化，共享已停止");return;
+            }
+            if(server.transfers.get()==0 && System.nanoTime()-server.lastUse>1800000000000L){
+                finish("已空闲 30 分钟，自动停止共享");return;
+            }
+            ui.postDelayed(this,3000);
+        }
+    };
+    @Override public int onStartCommand(Intent i,int flags,int startId){
+        if(i==null || STOP.equals(i.getAction())){finish("");return START_NOT_STICKY;}
+        if(server!=null || closed)return START_NOT_STICKY;
+        try {foreground();}catch(Exception e){finish("无法启动前台服务，请检查应用权限");return START_NOT_STICKY;}
+        String saved=getSharedPreferences(PREFS,0).getString(TREE,"");
+        new Thread(()->{
+            try{
+                LinkAddress a=wifi();
+                if(a==null){ui.post(()->finish("请连接有 IPv4 地址的 Wi-Fi 后重试"));return;}
+                Map<String,byte[]> web=new HashMap<>();
+                for(String file:new String[]{"index.html","app.js","style.css"}){
+                    try(InputStream in=getAssets().open(file)){
+                        ByteArrayOutputStream buf=new ByteArrayOutputStream();byte[] block=new byte[8192];int n;
+                        while((n=in.read(block))!=-1)buf.write(block,0,n);
+                        web.put(file.equals("index.html")?"/":"/"+file,buf.toByteArray());
+                    }
+                }
+                ShareServer ready=new ShareServer(a.getAddress(),a.getPrefixLength(),new PhoneFiles(this,Uri.parse(saved)),web);
+                ui.post(()->{
+                    if(closed || server!=null){ready.close();return;}
+                    server=ready;server.start();active=ready;starting=false;ui.postDelayed(check,3000);
+                });
+            }catch(Exception e){ui.post(()->finish("启动失败，请检查 Wi-Fi、局域网权限或重新选择文件夹"));}
+        },"NearBox start").start();
+        return START_NOT_STICKY;
+    }
+    private void finish(String msg){
+        if(closed)return;
+        message=msg;shutdown();stopSelf();
+    }
+    private void shutdown(){
+        closed=true;ui.removeCallbacks(check);
+        if(server!=null)server.close();
+        active=null;starting=false;stopForeground(STOP_FOREGROUND_REMOVE);
+    }
+    @Override public void onTimeout(int startId,int type){finish("已达到系统后台时限，请重新开启");}
+    @Override public void onDestroy(){shutdown();super.onDestroy();}
+    @Override public IBinder onBind(Intent i){return null;}
+}

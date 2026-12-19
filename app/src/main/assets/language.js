@@ -129,6 +129,7 @@ const uiText=(()=>{
   "我的设备 · 连接诊断": "My devices · Diagnostics",
   "当前设备": "Current device",
   "快捷访问": "Quick access",
+  "收藏文件夹": "Favorite folders",
   "管理快捷访问": "Edit shortcuts",
   "工具": "Tools",
   "存储空间": "Storage",

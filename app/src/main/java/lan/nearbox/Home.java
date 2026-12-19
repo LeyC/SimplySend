@@ -180,6 +180,7 @@ public final class Home extends SheetHost {
     }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        if(b!=null&&b.getString(PENDING_APK)!=null)pendingApk=Uri.parse(b.getString(PENDING_APK));
         prefs=getSharedPreferences(PREFS,0);
         defaults(this,prefs);stats=new PhoneState(this);
         int theme=prefs.getInt("theme",0);
@@ -211,7 +212,7 @@ public final class Home extends SheetHost {
             }
         }
     }
-    @Override protected void onStop(){super.onStop();autoChecked=false;}
+    @Override protected void onStop(){super.onStop();autoChecked=false;openSequence++;}
     @Override protected void onPause(){ui.removeCallbacks(ticker);super.onPause();}
     private void choose(){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
@@ -243,10 +244,15 @@ public final class Home extends SheetHost {
     }
     @Override protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
+        if(req==INSTALL_SOURCE){
+            // Some settings apps always return RESULT_CANCELED. Recheck the actual permission.
+            Uri chosen=pendingApk;pendingApk=null;
+            if(chosen!=null)prepareOpen(chosen,true);
+            return;
+        }
         if(req==42){
             if(result==RESULT_OK&&data!=null&&data.getData()!=null&&"content".equals(data.getData().getScheme())){
-                try{openWith(data.getData(),getContentResolver().getType(data.getData()));}
-                catch(RuntimeException ex){Toast.makeText(this,R.string.history_missing,Toast.LENGTH_LONG).show();}
+                prepareOpen(data.getData(),false);
             }
             return;
         }
@@ -448,14 +454,62 @@ public final class Home extends SheetHost {
         });
         sheet.show();
     }
-    private void openWith(Uri uri,String type){
-        if(isFinishing()||isDestroyed())return;
+    private static final int INSTALL_SOURCE=43;
+    private static final String PENDING_APK="history.pendingApk";
+    private Uri pendingApk;
+    private int openSequence;
+
+    @Override protected void onSaveInstanceState(Bundle out){
+        if(pendingApk!=null)out.putString(PENDING_APK,pendingApk.toString());
+        super.onSaveInstanceState(out);
+    }
+    private void installSettings(Uri uri){
+        pendingApk=uri;
         try{
+            startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.fromParts("package",getPackageName(),null)),INSTALL_SOURCE);
+        }catch(ActivityNotFoundException|SecurityException unavailable){
+            try{startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),INSTALL_SOURCE);}
+            catch(RuntimeException missing){
+                pendingApk=null;
+                Toast.makeText(this,R.string.install_settings_missing,Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+    private void openWith(Uri uri,String type,boolean returning){
+        if(isFinishing()||isDestroyed()||pendingApk!=null)return;
+        boolean apk=HistoryProvider.APK.equalsIgnoreCase(type);
+        // Never open a replacement file as a result of granting install access.
+        if(returning&&!apk){
+            Toast.makeText(this,R.string.history_missing,Toast.LENGTH_LONG).show();return;
+        }
+        try{
+            if(apk&&!getPackageManager().canRequestPackageInstalls()){
+                if(returning)Toast.makeText(this,R.string.install_not_allowed,Toast.LENGTH_LONG).show();
+                else confirm(R.string.install_title,getString(R.string.install_hint),R.string.msg_cancel,
+                    R.string.install_open_settings,false,()->installSettings(uri));
+                return;
+            }
             Intent view=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,type==null?"*/*":type);
             view.setClipData(ClipData.newRawUri("",uri));
             view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(view,getString(R.string.history_open)));
-        }catch(RuntimeException ex){Toast.makeText(this,R.string.history_no_viewer,Toast.LENGTH_LONG).show();}
+            startActivity(apk?view:Intent.createChooser(view,getString(R.string.history_open)));
+        }catch(RuntimeException ex){
+            Toast.makeText(this,apk?R.string.install_unavailable:R.string.history_no_viewer,Toast.LENGTH_LONG).show();
+        }
+    }
+    private void prepareOpen(Uri uri,boolean returning){
+        if(pendingApk!=null||!"content".equals(uri.getScheme()))return;
+        final int id=++openSequence;
+        new Thread(()->{
+            try{
+                String type=HistoryProvider.typeForOpen(getApplicationContext(),uri);
+                ui.post(()->{if(openSequence==id)openWith(uri,type,returning);});
+            }catch(Exception e){
+                ui.post(()->{if(openSequence==id&&!isFinishing()&&!isDestroyed())
+                    Toast.makeText(this,R.string.history_missing,Toast.LENGTH_LONG).show();});
+            }
+        },"Simply Send open record").start();
     }
     private void openRecord(Uri uri,String name){
         if(uri==null){
@@ -467,14 +521,7 @@ public final class Home extends SheetHost {
             });
             return;
         }
-        new Thread(()->{
-            try{
-                String type=HistoryProvider.validate(getApplicationContext(),uri);
-                ui.post(()->openWith(uri,type));
-            }catch(Exception e){
-                ui.post(()->{if(!isFinishing()&&!isDestroyed())Toast.makeText(this,R.string.history_missing,Toast.LENGTH_LONG).show();});
-            }
-        },"Simply Send open record").start();
+        prepareOpen(uri,false);
     }
     private void history(){
         Sheet sheet=new Sheet(R.string.msg_transfer_log,R.drawable.ui_clock);

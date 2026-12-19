@@ -151,7 +151,7 @@
     <string name="msg_only_the_selected_folder_and_its">"只共享当前选中的文件夹及子目录。也可以切换到全部共享存储。"</string>
     <string name="msg_https_is_on_verify_the_certificate">"HTTPS 已启用。请核对证书指纹后再配对。"</string>
     <string name="msg_http_is_unencrypted_use_only_on">"当前使用 HTTP 明文传输，仅限可信网络。可在共享设置中开启 HTTPS。"</string>
-    <string name="msg_simply_send_3_1_for_a">"简传 3.4.0   ·   若浏览器提示 502，请让代理绕过 .local 或使用数字地址。"</string>
+    <string name="msg_simply_send_3_1_for_a">"简传 3.4.1   ·   若浏览器提示 502，请让代理绕过 .local 或使用数字地址。"</string>
     <string name="msg_android_device">"安卓设备"</string>
     <string name="msg_local_file_sharing">"局域网共享"</string>
     <string name="msg_simply_send_sharing_all_accessible_storage">"简传 · 正在共享全部共享存储"</string>
@@ -209,5 +209,11 @@
     <string name="history_pick_hint">"这条记录没有保存文件位置。请在手机上选择「%1$s」，再选择打开方式。"</string>
     <string name="history_pick">"选择文件"</string>
     <string name="history_missing">"文件已移动、删除、变更或超出当前授权范围。请检查文件和共享设置。"</string>
+    <string name="install_title">"允许简传请求安装应用？"</string>
+    <string name="install_hint">"请在系统设置中为简传开启「允许来自此来源的应用」。返回后会打开系统安装界面，由你确认是否安装。请只安装来源可信的 APK。"</string>
+    <string name="install_open_settings">"去设置"</string>
+    <string name="install_not_allowed">"简传尚未获得安装权限。需要安装时，请再次点击 APK。"</string>
+    <string name="install_settings_missing">"请在系统设置中搜索「安装未知应用」，为简传开启权限，再次点击 APK。"</string>
+    <string name="install_unavailable">"无法打开系统安装界面。请检查简传的安装权限和设备的安装限制。"</string>
 </resources>
 

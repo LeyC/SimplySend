@@ -59,7 +59,7 @@ public class PanelTest {
             rounded.addRoundRect(0,0,width,ph,h.dp(26),h.dp(26),android.graphics.Path.Direction.CW);c.clipPath(rounded);
             p.jumpDrawablesToCurrentState();p.draw(c);
         }
-        try(OutputStream out=new FileOutputStream("ui340-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
+        try(OutputStream out=new FileOutputStream("ui341-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
         b.recycle();
     }
     private SharedPreferences prepare(boolean night){
@@ -202,7 +202,7 @@ public class PanelTest {
                 assertTrue(page.getTranslationY()>=h.dp(50));
                 Bitmap b=Bitmap.createBitmap(w,height,Bitmap.Config.ARGB_8888);
                 scroll.draw(new Canvas(b));
-                try(OutputStream out=new FileOutputStream("ui340-"+key+"pull.png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
+                try(OutputStream out=new FileOutputStream("ui341-"+key+"pull.png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
                 b.recycle();
             }
         }
@@ -501,6 +501,78 @@ public class PanelTest {
     @Implements(android.os.Environment.class)
     public static class StorageAccess extends org.robolectric.shadows.ShadowEnvironment {
         @Implementation public static boolean isExternalStorageManager(){return true;}
+    }
+    private static void waitUntil(java.util.function.BooleanSupplier condition)throws Exception{
+        for(int i=0;i<260;i++){
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            if(condition.getAsBoolean())return;
+            Thread.sleep(10);
+        }
+        fail("History action did not complete");
+    }
+    private static void verifyInstaller(Home h,android.net.Uri uri)throws Exception{
+        waitUntil(()->Shadows.shadowOf(h).peekNextStartedActivity()!=null);
+        Intent view=Shadows.shadowOf(h).getNextStartedActivity();
+        assertEquals(Intent.ACTION_VIEW,view.getAction());assertEquals(uri,view.getData());
+        assertEquals("application/vnd.android.package-archive",view.getType());
+        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION,view.getFlags());
+        assertEquals(1,view.getClipData().getItemCount());
+        assertEquals(uri,view.getClipData().getItemAt(0).getUri());
+        assertNull(Shadows.shadowOf(h).getNextStartedActivity());
+    }
+    @Test @Config(shadows=StorageAccess.class) public void installApkLight()throws Exception{apkFlow(false,false);}
+    @Test @Config(shadows=StorageAccess.class) public void installApkDark()throws Exception{apkFlow(true,false);}
+    @Test @Config(shadows=StorageAccess.class,qualifiers="en-rUS-w360dp-h740dp-normal-long-port-xhdpi")
+    public void installApkEnglish()throws Exception{apkFlow(true,true);}
+    private void apkFlow(boolean night,boolean en)throws Exception{
+        prepare(night).edit().putBoolean(LanService.ALL,true).commit();
+        try(var ctl=Robolectric.buildActivity(Home.class).setup()){
+            Home h=ctl.get();var pm=Shadows.shadowOf(h.getPackageManager());
+            pm.setCanRequestPackageInstalls(false);
+            var volume=new org.robolectric.shadows.StorageVolumeBuilder("primary",h.getCacheDir(),
+                "Internal",android.os.Process.myUserHandle(),"mounted").setIsPrimary(true).setIsEmulated(true).build();
+            Shadows.shadowOf(h.getSystemService(android.os.storage.StorageManager.class)).addStorageVolume(volume);
+            DiskFiles fs=AllStorage.open(h);PhoneState st=new PhoneState(h);
+            String file="Sample.APK";
+            ShareServer.Entry apk=fs.create(fs.root(),file,false);
+            try(OutputStream out=fs.write(apk)){out.write(1);}
+            String row="12-19 14:32  接收  "+file;
+            st.saveHistory(row,fs,apk);
+            var uri=HistoryProvider.link(HistoryProvider.parse(st.get(HistoryProvider.INDEX)).getJSONObject(0),row);
+            HistoryProvider provider=Robolectric.setupContentProvider(HistoryProvider.class,"lan.nearbox.history");
+            assertEquals(HistoryProvider.APK,provider.getType(uri));
+            assertNotEquals(HistoryProvider.APK,HistoryProvider.mime("sample.apk.txt"));
+            click(home(h),h.getString(R.string.msg_transfer_log));Dialog log=dialog();
+            click(root(log),file);
+            waitUntil(()->ShadowDialog.getLatestDialog()!=log);
+            Dialog ask=dialog();text(root(ask),h.getString(R.string.install_title));
+            shot(h,(en?"en-":night?"dark-":"light-")+"apk",true);
+            click(footer(root(ask)),h.getString(R.string.msg_cancel));
+            assertNull(Shadows.shadowOf(h).getNextStartedActivity());
+            for(int attempt=0;attempt<3;attempt++){
+                pm.setCanRequestPackageInstalls(false);
+                Dialog before=ShadowDialog.getLatestDialog();
+                click(root(log),file);
+                waitUntil(()->ShadowDialog.getLatestDialog()!=before);
+                choose(h,R.string.install_open_settings);
+                Intent settings=Shadows.shadowOf(h).getNextStartedActivity();
+                assertEquals(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,settings.getAction());
+                assertEquals("package:"+h.getPackageName(),settings.getDataString());
+                pm.setCanRequestPackageInstalls(attempt!=0);
+                if(attempt==2)try(OutputStream out=fs.write(apk)){out.write(new byte[]{2,3});}
+                h.onActivityResult(43,attempt==0?Home.RESULT_OK:Home.RESULT_CANCELED,null);
+                if(attempt==1){
+                    verifyInstaller(h,uri);
+                    h.onActivityResult(43,Home.RESULT_OK,null);
+                    assertNull(Shadows.shadowOf(h).getNextStartedActivity());
+                    click(root(log),file);verifyInstaller(h,uri);
+                }else{
+                    int expected=attempt==0?R.string.install_not_allowed:R.string.history_missing;
+                    waitUntil(()->h.getString(expected).equals(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()));
+                    assertNull(Shadows.shadowOf(h).getNextStartedActivity());
+                }
+            }
+        }
     }
     @Test @Config(shadows=StorageAccess.class) public void fileHistoryChooserAndReadGrant()throws Exception{
         SharedPreferences p=prepare(false);p.edit().putBoolean(LanService.ALL,true).commit();

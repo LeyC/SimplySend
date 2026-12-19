@@ -7,7 +7,7 @@
     <string name="ui_total">累计流量</string>
     <string name="ui_empty_history">传输和文件操作完成后，可在这里查看。</string>
     <string name="ui_empty_traffic">开始传输后，这里会显示每日流量。</string>
-    <string name="ui_history_hint">点击带箭头的记录选择打开方式。保留最近 100 条。</string>
+    <string name="ui_history_hint">点击带箭头的记录打开文件。点击 APK 可在系统中确认安装。保留最近 100 条。</string>
     <string name="ui_no_device">还没有已配对的电脑</string>
     <string name="ui_notes">文本中转</string>
     <string name="ui_notes_copy">点按一条文字即可复制</string>

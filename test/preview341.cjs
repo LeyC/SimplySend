@@ -1,11 +1,12 @@
 const fs=require('fs');
 const pages=[
- ['files','文件管理','单窗口，多标签','网页顶部可在跟随系统、浅色和深色之间切换。后退、前进、上一层和快捷访问都有了文字说明，右上角可新建标签。'],
+ ['files','收藏文件夹','网页侧栏更好找了','左上角仍是“快捷访问”。下方原来同名的分组现在叫“收藏文件夹”。原有收藏、排序和管理入口都保留。'],
  ['tree','目录树','左侧展开目录，右侧浏览文件','点击左上角切换快捷访问和目录树。点箭头展开文件夹，点名称进入，点右侧的加号可在新标签中打开。'],
  ['facts','属性与大小','打开属性，自动统计大小','名称、位置、权限、修改时间与文件大小显示在同一页。下方还可查看各类文件占用、大文件和空目录。'],
- ['pull','下拉刷新','在手机首页下拉后松手','回到首页顶部，下拉至出现“松开刷新”。刷新会重新显示共享状态、设备数和流量数据，保留当前连接与配对码。'],
+ ['apk','安装授权','从传输记录安装 APK','首次点开 APK 时，简传会引导你到系统设置授权。返回后由系统显示安装确认，每次安装都由你决定。'],
  ['computer','电脑设备中心','电脑和手机互相确认','把设备中心保存在电脑上，填好常用网址并保持页面可见。开启共享后，它会检测列表中的地址，并将结果回传手机。'],
- ['help','检测结果','先看手机，再看电脑','简传会尝试打开自己的共享页面，显示网络类型和近期回执。点选电脑上的症状，继续缩小范围。'],
+ ['history','传输记录','点按记录打开文件','普通文件仍可选择打开方式。点击 APK 后，简传只会把选中的文件交给系统安装程序。'],
+ ['pull','下拉刷新','在手机首页下拉后松手','回到首页顶部，下拉至出现“松开刷新”。刷新会重新显示共享状态、设备数和流量数据，保留当前连接与配对码。'],
  ['ready','求助入口','电脑连接不上？','开启共享后，从配对码下面进入排查。若没能启动，也可以从首页的连接诊断进入。'],
  ['proxy','电脑代理','出现空响应或 502','手机无法确定电脑的代理设置。按电脑实际情况选择，也可以选“不确定”。'],
  ['advice','TUN 模式','保留代理，先试数字网址','完整网址随当前共享更新。电脑代理接管了域名解析时，可以先用数字地址对比。'],
@@ -18,21 +19,21 @@ const pages=[
  ['off','未开启','开启共享','先让手机和电脑连接同一 Wi-Fi，选好共享范围，点击开启共享。'],
  ['settings','共享设置','自定义网址','局域网名和端口可以分别随机生成或手动填写。'],
  ['wifi','可信 Wi-Fi','管理可信网络','支持手动添加、编辑和删除网络。'],
- ['history','传输记录','在手机上打开文件','点击带箭头的记录，选择打开文件的应用。'],
+ ['help','检测结果','先看手机，再看电脑','简传会尝试打开自己的共享页面，显示网络类型和近期回执。点选电脑上的症状，继续缩小范围。'],
  ['traffic','流量统计','查看收发用量','按日、按月和累计查看传输用量。'],
  ['devices','已配对设备','管理文件访问权限','设备中心的网络检测与文件配对相互独立。'],
  ['language','语言','中英切换','可跟随系统，也可单独指定简体中文或 English。'],
  ['notes','文本中转','发送文字','按消息可复制文本。'],
  ['stop','停止确认','避免中断传输','正在传输文件时，应用会先提示再停止共享。']
 ];
-const pc={files:'files340',tree:'tree340',facts:'facts340',computer:'center340'};
+const pc={files:'files341',tree:'tree341',facts:'facts341',computer:'center341'};
 const pictures={};
 for(const mode of ['light','dark','en'])for(const [key] of pages){
- pictures[mode+key]=fs.readFileSync(pc[key]?'../tests/'+pc[key]+'-'+mode+'.png':'ui340-'+mode+'-'+key+'.png','base64');
+ pictures[mode+key]=fs.readFileSync(pc[key]?'../tests/'+pc[key]+'-'+mode+'.png':'ui341-'+mode+'-'+key+'.png','base64');
 }
 const brand=fs.readFileSync('../NearBox/app/src/main/assets/celadon.png','base64');
 const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>简传 3.4.0 · 双端界面预览</title><style>
+<title>简传 3.4.1 · 双端界面预览</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f2f6fb;color:#152d48;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
 main{width:min(1150px,92%);margin:auto;display:grid;align-items:center;gap:6%;grid-template-columns:minmax(328px,398px) 1fr;min-height:100vh;padding:30px 0}
 header,.modes,.journey,footer,nav{display:flex;gap:8px;align-items:center}header img{border-radius:13px;width:46px}header strong{font-size:23px;margin:0 4px}header span{color:#2153d7;background:#e3ecff;font-weight:700;font-size:13px;padding:3px 10px;border-radius:10px}
@@ -55,7 +56,7 @@ main.pc{width:min(1540px,93%);gap:4%;grid-template-columns:minmax(330px,365px) 1
 dialog{padding:0;background:#f2f6fb;border:none;border-radius:14px}dialog::backdrop{background:#152d48cc}
 dialog img{display:block;width:min(94vw,1500px);max-height:93vh;object-fit:contain;cursor:zoom-out}
 @media(max-width:830px){main,main.pc{grid-template-columns:1fr;gap:28px;width:min(92%,580px);padding:22px 0 32px}.modes{margin:14px 0}h1{font-size:22px}p{min-height:0;font-size:14px}nav{margin:12px 0 7px;gap:6px}nav button{padding:9px 8px}footer{margin-top:9px}#screen{max-width:94%;max-height:77vh}.pc #screen{max-width:100%}}
-</style></head><body><main><section><header><img src="data:image/png;base64,${brand}" alt=""><strong>简传</strong><span>3.4.0</span></header>
+</style></head><body><main><section><header><img src="data:image/png;base64,${brand}" alt=""><strong>简传</strong><span>3.4.1</span></header>
 <div class="modes"></div><small id="meta"></small><h1></h1><p></p><nav></nav><select aria-label="更多手机界面"></select><footer><span>离线预览 · 示例数据 · 不会开启共享</span><div class="journey"><button aria-label="上一页">←</button><button aria-label="下一页">→</button></div></footer></section>
 <figure><img id="screen" alt=""></figure></main><dialog><img alt="放大查看电脑界面"></dialog>
 <script>
@@ -83,7 +84,7 @@ screenPhoto.tabIndex=0;screenPhoto.onkeydown=e=>{if(e.key==='Enter')screenPhoto.
 dialog.onclick=()=>dialog.close();
 $('.journey button').onclick=()=>go(index-1);$('.journey button:last-child').onclick=()=>go(index+1);
 document.onkeydown=e=>{if(dialog.open||e.target===pick)return;if(e.key==='ArrowRight')go(index+1);if(e.key==='ArrowLeft')go(index-1)};
-function init(){const i=pages.findIndex(([key])=>location.hash==='#'+key);index=i<0?0:i;paint()}
+function init(){const i=pages.findIndex(([key])=>location.hash==='#'+key);index=i<0?3:i;paint()}
 window.onhashchange=init;init()
 </script></body></html>`;
 fs.writeFileSync(process.argv[2],html);

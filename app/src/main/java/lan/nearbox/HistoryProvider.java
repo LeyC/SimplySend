@@ -66,7 +66,25 @@ public final class HistoryProvider extends ContentProvider {
         }
         throw new FileNotFoundException();
     }
+    static final String APK="application/vnd.android.package-archive";
+    static String typeForOpen(Context ctx,Uri uri)throws Exception{
+        if(AUTHORITY.equals(uri.getAuthority()))return validate(ctx,uri);
+        // Older records use the local file explicitly selected in the system picker.
+        ContentResolver resolver=ctx.getContentResolver();
+        String type=resolver.getType(uri);
+        if(APK.equalsIgnoreCase(type))return APK;
+        if(type==null||"application/octet-stream".equalsIgnoreCase(type)||"application/zip".equalsIgnoreCase(type)){
+            try(Cursor c=resolver.query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+                if(c!=null&&c.moveToFirst()&&isApk(c.getString(0)))return APK;
+            }catch(RuntimeException noName){/* Keep the provider's original type. */}
+        }
+        return type;
+    }
+    private static boolean isApk(String name){
+        return name!=null&&name.toLowerCase(Locale.ROOT).endsWith(".apk");
+    }
     static String mime(String name){
+        if(isApk(name))return APK;
         int dot=name.lastIndexOf('.');
         String type=dot<0?null:MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(dot+1).toLowerCase(Locale.ROOT));
         if(type!=null)return type;

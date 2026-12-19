@@ -1,0 +1,162 @@
+[
+  {
+    "version": "1.0.0",
+    "code": 1,
+    "summary": "近传初版，在局域网浏览器内传送文件",
+    "zip": "NearBox-source.zip",
+    "sha256": "5f383c3976ed07912147bcecf2660fc6bdd4625a61d2eb7df35e0a1d567b6ff3",
+    "apk": "NearBox-1.0.0.apk",
+    "apkSha256": "3a1c32d2c86c436fb63d2306dd83f521c764992c5efcdb6975968fa3e183ca93",
+    "count": 17
+  },
+  {
+    "version": "1.1.0",
+    "code": 2,
+    "summary": "简化再次连接时的网址输入",
+    "zip": "NearBox-1.1.0-source.zip",
+    "sha256": "ed6dcedaa87eee365471e7a95a64c80294c17a0c8fbdd44b512bdfcefe724d21",
+    "apk": "NearBox-1.1.0.apk",
+    "apkSha256": "39517e09d170072fa41cd9521da93f0599e1fc67f75a8b5a87e7ce93b8e01497",
+    "count": 26
+  },
+  {
+    "version": "2.0.0",
+    "code": 3,
+    "summary": "电脑端文件管理、增量备份与双向同步",
+    "zip": "NearBox-2.0.0-source.zip",
+    "sha256": "7784a8e3561730b4a9e0b569a6dd6e0b4b4156df27775256836ddf587d448412",
+    "apk": "NearBox-2.0.0.apk",
+    "apkSha256": "0b2d682bfcecd7c5407e8aca540343528c34e471628ab0fdd88cfa9f75c2fa83",
+    "count": 32
+  },
+  {
+    "version": "2.1.0",
+    "code": 4,
+    "summary": "管理常用文件夹的快捷入口",
+    "zip": "NearBox-2.1.0-source.zip",
+    "sha256": "e2483d90491d4944c87e860cf6d9457a782a001b4729d3378fad317e9b26fae2",
+    "apk": "NearBox-2.1.0.apk",
+    "apkSha256": "e45b29a49b9f821c1a7cba82f9c523b9606ee688eed11b23daa240d2bb525970",
+    "count": 33
+  },
+  {
+    "version": "2.2.0",
+    "code": 5,
+    "summary": "双窗口整理文件",
+    "zip": "NearBox-2.2.0-source.zip",
+    "sha256": "3fdc92df80ae4f63c29d716f60a0c9874e314dcdc3e9d99093a2d4fc6188b597",
+    "apk": "NearBox-2.2.0.apk",
+    "apkSha256": "9df99c999cb876eadae3bd117e5d970cc1bf7c3a1daac6f47fea1fab54c95cf4",
+    "count": 40
+  },
+  {
+    "version": "3.0.0",
+    "code": 6,
+    "summary": "电脑端设备管理与连接诊断",
+    "zip": "NearBox-3.0.0-source.zip",
+    "sha256": "a0a6456747e072847f7e6564c1818047d2318601b136442e5fb6c3b69ee72e91",
+    "apk": "NearBox-3.0.0.apk",
+    "apkSha256": "a3efa2fbb12a8534c9ffc5da84cac74e7fd296ba3b563afb6a189faad3c8b9a5",
+    "count": 58
+  },
+  {
+    "version": "3.1.0",
+    "code": 7,
+    "summary": "近传更名为简传，更新图标与语言选项",
+    "zip": "SimplySend-3.1.0-source.zip",
+    "sha256": "3a1303de947bed7a6a65a14dd9e0a7bef9b382d3b77abbfb3dec0fdd876a038e",
+    "apk": "SimplySend-3.1.0.apk",
+    "apkSha256": "1b0dbba5a9215eaf50b40205486173c7d16cf372512c3328fa6e46b4dfb686d5",
+    "count": 70
+  },
+  {
+    "version": "3.1.1",
+    "code": 8,
+    "summary": "双向同步防误覆盖",
+    "zip": "SimplySend-3.1.1-source.zip",
+    "sha256": "96a005cdd118a7bbd4751c74d2bb9014b91a423d665773e7f9b8d1f547af253f",
+    "apk": "SimplySend-3.1.1.apk",
+    "apkSha256": "e0ce292d2436cb1e3abfa31df1c58b4a9f3619e0f4f1dbc2b223304e2608f290",
+    "count": 73
+  },
+  {
+    "version": "3.1.2",
+    "code": 9,
+    "summary": "调整首页和应用内面板",
+    "zip": "SimplySend-3.1.2-source.zip",
+    "sha256": "102c373e414c718fb93f5e30ec5607d81782007e0d4d1bb1b47230d1892f9d95",
+    "apk": "SimplySend-3.1.2.apk",
+    "apkSha256": "3fa11f63de08282d9ec2f87d99776963557122238c740a5ae4d126ece4708e59",
+    "count": 95
+  },
+  {
+    "version": "3.1.3",
+    "code": 10,
+    "summary": "从手机打开传输记录中的文件",
+    "zip": "SimplySend-3.1.3-source.zip",
+    "sha256": "8f2d63a2418f714d961c08e7028feec8b444e98697017e00f90f29f2a62141d2",
+    "apk": "SimplySend-3.1.3.apk",
+    "apkSha256": "4315baee3f65cda269c2bbf978bf10fe7787e8d104fc433f8e3c7e28a8835b53",
+    "count": 96
+  },
+  {
+    "version": "3.2.0",
+    "code": 11,
+    "summary": "开启共享时增加双端确认",
+    "zip": "SimplySend-3.2.0-source.zip",
+    "sha256": "575114637b3d0c490e7c6d59e58d8169c26d52a41fcb0675fa05084f31e85a72",
+    "apk": "SimplySend-3.2.0.apk",
+    "apkSha256": "40d170ae549847296e186d0a89ca05b7322b088576ea00fc98cc046eb6ca7acf",
+    "count": 102
+  },
+  {
+    "version": "3.3.0",
+    "code": 12,
+    "summary": "补充电脑连接故障排查",
+    "zip": "SimplySend-3.3.0-source.zip",
+    "sha256": "0021b78a2ac1743d1ca5e78fc8d10a23203f8bde1a5317c8ef089af65039dad3",
+    "apk": "SimplySend-3.3.0.apk",
+    "apkSha256": "329f50fd9d226d860cc1fb6d0f4fc369023eea869a254d23028c50c3934b44cf",
+    "count": 108
+  },
+  {
+    "version": "3.4.0",
+    "code": 13,
+    "summary": "手机下拉刷新与网页操作调整",
+    "zip": "SimplySend-3.4.0-source.zip",
+    "sha256": "c3a7f17daba7dc4f196afa24a73d2600d903e3455de3b32907e820200d60bfce",
+    "apk": "SimplySend-3.4.0.apk",
+    "apkSha256": "a18fe1bc7e8621efeb05ad5699f7e8fb0b0b61d017823169c3491a20ad9122d7",
+    "count": 111
+  },
+  {
+    "version": "3.4.1",
+    "code": 14,
+    "summary": "从手机传输记录安装 APK",
+    "zip": "SimplySend-3.4.1-source.zip",
+    "sha256": "616e65cb7ef312c5c0a85919577d7c48e31c0cb629b190e0cf2eef7d0dce30a0",
+    "apk": "SimplySend-3.4.1.apk",
+    "apkSha256": "6c06ca71ce5620f507711bb0c864d57144508c4edbf3340b63124c04de4a5f10",
+    "count": 111
+  },
+  {
+    "version": "3.5.0",
+    "code": 15,
+    "summary": "七种界面语言与夜间显示",
+    "zip": "SimplySend-3.5.0-source.zip",
+    "sha256": "17e1ed68c14abfa00d7605962746928b12c7af933c0b58c311968ca57ab63c5a",
+    "apk": "SimplySend-3.5.0.apk",
+    "apkSha256": "e0138c6e6e1df2b0d345ba7539c8cf83e11c65e42be1d1e881ea52436bf7adb2",
+    "count": 124
+  },
+  {
+    "version": "4.0.0",
+    "code": 16,
+    "summary": "按共享范围隔离记录，完善权限提示和旧版系统选目录引导",
+    "zip": "SimplySend-4.0.0-source.zip",
+    "sha256": "62febfc80abb5e2930f7790ec91b7867ca0a44f7dede09d8192b619939a2ab9e",
+    "apk": "SimplySend-4.0.0.apk",
+    "apkSha256": "4f6fbd4401a6325bba693fccc02b9c9266dd4c019c6a8542d1dab720682ccaf4",
+    "count": 130
+  }
+]

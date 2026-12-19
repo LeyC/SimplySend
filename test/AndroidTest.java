@@ -58,6 +58,12 @@ public class AndroidTest {
                 s.alias="jc.local:"+s.port();
                 controller.resume();
                 assertNotNull(find(page,"http://"+s.alias));
+                assertNotNull(find(page,"接收 0 KB/s"));
+                s.incoming.addAndGet(1048576);s.outgoing.addAndGet(524288);
+                s.sample();
+                assertTrue(s.rates.contains("发送 "));
+                assertFalse(s.rates.contains("接收 0 KB/s"));
+                assertEquals(0L,s.incoming.get());assertEquals(0L,s.outgoing.get());
                 TextView address=find(page,"http://"+s.host);
                 assertNotNull(address);
                 assertNotNull(find(page,s.code.substring(0,3)+" "+s.code.substring(3)));

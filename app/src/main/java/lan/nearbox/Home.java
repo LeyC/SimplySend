@@ -20,6 +20,7 @@ public final class Home extends Activity {
     private SharedPreferences prefs;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private String last="";
+    private TextView flow;
     private final Runnable ticker=new Runnable(){
         public void run(){render();ui.postDelayed(this,600);}
     };
@@ -146,6 +147,10 @@ public final class Home extends Activity {
         idle.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,
             new String[]{"空闲 15 分钟","空闲 30 分钟","空闲 1 小时","不按空闲时间停止"}));
         for(int i=0;i<4;i++)if(minutes[i]==prefs.getInt("idle",30))idle.setSelection(i);
+        CheckBox autoStop=add(box,new CheckBox(this),-1,-2,8);
+        autoStop.setText("所有电脑断开 90 秒后停止共享");
+        autoStop.setChecked(prefs.getBoolean("stopOnExit",false));
+        label(box,"按网页心跳判断。浏览器休眠也可能触发，传输时不停止。",12,ink,3,false);
         CheckBox tls=add(box,new CheckBox(this),-1,-2,10);tls.setText("使用 HTTPS 加密连接");tls.setChecked(prefs.getBoolean("tls",false));
         label(box,"自签名证书需核对手机上的 SHA-256 指纹。更改协议后请更新电脑书签。",13,ink,4,false);
         ScrollView wrap=new ScrollView(this);wrap.addView(box);
@@ -156,7 +161,7 @@ public final class Home extends Activity {
             int n=0;try{n=Integer.parseInt(port.getText().toString());}catch(Exception ignored){}
             if(n<1024||n>65535){port.setError("端口范围 1024 – 65535");return;}
             prefs.edit().putString("label",domain).putInt("port",n).putBoolean("tls",tls.isChecked())
-                .putInt("idle",minutes[idle.getSelectedItemPosition()]).apply();
+                .putInt("idle",minutes[idle.getSelectedItemPosition()]).putBoolean("stopOnExit",autoStop.isChecked()).apply();
             d.dismiss();last="";render();
         });
     }
@@ -193,7 +198,7 @@ public final class Home extends Activity {
         boolean on=s!=null, chosen=all?AllStorage.granted(this):!saved.isEmpty();
         String alias=on?s.alias:"";
         String state=saved+starting+message+all+chosen+(on?s.host+alias+s.code+s.received.get()+"/"+s.devices.size()+"/"+s.notes.size():"");
-        if(state.equals(last))return;last=state;
+        if(state.equals(last)){if(on&&flow!=null)flow.setText(s.rates);return;}last=state;
         page.removeAllViews();
         LinearLayout bar=panel(page,0,0);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);
         ImageView logo=add(bar,new ImageView(this),dp(42),dp(42),0);logo.setImageResource(R.drawable.icon);
@@ -219,6 +224,7 @@ public final class Home extends Activity {
             TextView pin=label(hero,s.code.substring(0,3)+" "+s.code.substring(3),36,WHITE,4,true);
             pin.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);pin.setLetterSpacing(.08f);
             int mins=prefs.getInt("idle",30);
+            flow=label(hero,s.rates,14,WHITE,14,true);
             label(hero,"已接收 "+s.received.get()+" 个文件  ·  "+(mins==0?"手动停止":"空闲 "+mins+" 分钟后停止"),13,pale,14,false);
             if(!s.fingerprint.isEmpty())button(hero,"查看 HTTPS 证书指纹",WHITE,BLUE,v->showText("证书 SHA-256",s.fingerprint));
         }else{
@@ -252,6 +258,6 @@ public final class Home extends Activity {
         label(page,on?"可在电脑上收藏地址。若短网址无法打开，请用数字地址。":
             all?"首次使用请允许「管理所有文件」，返回后点「开启共享」。":"只共享当前选中的文件夹及子目录。也可以切换到全部共享存储。",14,GREY,8,false);
         label(page,prefs.getBoolean("tls",false)?"HTTPS 已启用。请核对证书指纹后再配对。":"当前使用 HTTP 明文传输，仅限可信网络。可在共享设置中开启 HTTPS。",14,GREY,10,false);
-        label(page,"近传 2.1   ·   若浏览器提示 502，请让代理绕过 .local 或使用数字地址。",13,GREY,12,false);
+        label(page,"近传 2.2   ·   若浏览器提示 502，请让代理绕过 .local 或使用数字地址。",13,GREY,12,false);
     }
 }

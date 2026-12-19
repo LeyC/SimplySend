@@ -22,6 +22,13 @@ public final class LanService extends Service {
     private Network network;
     private ShareServer server;
     private int idle;
+    private boolean stopOnExit;
+    private final Runnable speedTick=new Runnable(){
+        public void run(){
+            if(closed||server==null)return;
+            server.sample();ui.postDelayed(this,1000);
+        }
+    };
     private void refreshTile(){
         try{android.service.quicksettings.TileService.requestListeningState(this,new ComponentName(this,QuickTile.class));}catch(Exception ignored){}
     }
@@ -61,6 +68,10 @@ public final class LanService extends Service {
             if(closed)return;
             if(all && !AllStorage.granted(LanService.this)){finish("存储权限已撤销，共享已停止");return;}
             localName.refresh(server);
+            if(stopOnExit&&server.pulse!=0&&server.transfers.get()==0&&
+               System.nanoTime()-Math.max(server.pulse,server.lastUse)>90000000000L){
+                finish("电脑已断开 90 秒，自动停止共享");return;
+            }
             LinkAddress addr=null;
             try {addr=wifi();}catch(Exception ignored){}
             if(addr==null || server.stopped || !server.host.startsWith(addr.getAddress().getHostAddress()+":")){
@@ -83,7 +94,7 @@ public final class LanService extends Service {
                 LinkAddress a=wifi();
                 if(a==null){ui.post(()->finish("请连接有 IPv4 地址的 Wi-Fi 后重试"));return;}
                 Map<String,byte[]> web=new HashMap<>();
-                for(String file:new String[]{"index.html","app.js","style.css","tools.js","tools.css"}){
+                for(String file:new String[]{"index.html","app.js","style.css","tools.js","tools.css","plus.js","plus.css","hash.js","manifest.webmanifest","nearbox.svg"}){
                     try(InputStream in=getAssets().open(file)){
                         ByteArrayOutputStream buf=new ByteArrayOutputStream();byte[] block=new byte[8192];int n;
                         while((n=in.read(block))!=-1)buf.write(block,0,n);
@@ -93,6 +104,7 @@ public final class LanService extends Service {
                 ShareServer.Storage files=all?AllStorage.open(this):new PhoneFiles(this,Uri.parse(saved));
                 SharedPreferences prefs=getSharedPreferences(PREFS,0);
                 String label=prefs.getString("label","jc");idle=prefs.getInt("idle",30);
+                stopOnExit=prefs.getBoolean("stopOnExit",false);
                 LocalTls tls=prefs.getBoolean("tls",false)?new LocalTls(getNoBackupFilesDir(),label,a.getAddress()):null;
                 ShareServer ready=new ShareServer(a.getAddress(),a.getPrefixLength(),files,web,
                     prefs.getInt("port",8787),tls==null?null:tls.context,new PhoneState(this));
@@ -100,6 +112,7 @@ public final class LanService extends Service {
                 ui.post(()->{
                     if(closed || server!=null){ready.close();return;}
                     server=ready;server.start();active=ready;starting=false;ui.postDelayed(check,3000);
+                    ui.postDelayed(speedTick,1000);
                     refreshTile();
                     localName.start(getApplicationContext(),a.getAddress(),ready);
                 });
@@ -112,7 +125,7 @@ public final class LanService extends Service {
         message=msg;shutdown();stopSelf();
     }
     private void shutdown(){
-        closed=true;ui.removeCallbacks(check);
+        closed=true;ui.removeCallbacks(check);ui.removeCallbacks(speedTick);
         if(server!=null)server.close();
         localName.stop();
         active=null;starting=false;stopForeground(STOP_FOREGROUND_REMOVE);

@@ -10,9 +10,9 @@ let key=sessionStorage.getItem('key')||'', path=[{id:'root'}], items=[], sort='n
 const current=()=>path[path.length-1];
 let writable=true,limit=200;
 function updateControls(){
-  $('upload').disabled=$('drop').disabled=busy||!writable;
+  $('upload').disabled=$('drop').disabled=!writable;
   $('upload').hidden=$('mkdir').hidden=$('drop').hidden=!writable;
-  $('uploadDir').hidden=!writable;$('uploadDir').disabled=busy;
+  $('uploadDir').hidden=!writable;$('uploadDir').disabled=false;
 }
 $('shortcut').onclick=()=>{
   const link=el('a');
@@ -22,6 +22,7 @@ $('shortcut').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 };
 function reset(msg=''){
+  resetWorkspace();
   $('panel').close();$('menu').hidden=true;selection.clear();clipboard=null;ticket='';scanId++;
   ++request;key='';sessionStorage.removeItem('key');items=[];path=[{id:'root'}];
   $('files').hidden=$('online').hidden=$('queue').hidden=true;
@@ -50,9 +51,10 @@ $('login').onsubmit=async e=>{
   catch(err){$('warning').textContent=err.message;}
   finally{$('connect').disabled=false;}
 };
-$('exit').onclick=async()=>{if(!busy||confirm('将中断当前上传，确定断开吗？')){cancel();localStorage.removeItem('trusted');try{await api('/disconnect');}catch{}reset();}};
-async function openPath(next){
+$('exit').onclick=async()=>{if(!(busy||working||activeTask)||confirm('将中断当前传输，确定断开吗？')){cancel();localStorage.removeItem('trusted');try{await api('/disconnect');}catch{}reset();}};
+async function openPath(next,opts={}){
   scanId++;
+  rememberPosition();
   const serial=++request;
   $('err').textContent='';$('refresh').disabled=true;
   try{
@@ -67,7 +69,7 @@ async function openPath(next){
       if(i)$('crumb').append(' / ');
       const b=el('button','',d.name);b.onclick=()=>openPath(path.slice(0,i+1));$('crumb').append(b);
     });
-    showDirectory(dir);draw();
+    showDirectory(dir);entered(opts);draw();restorePosition(opts);
   }catch(e){
     if(serial!==request)return;
     if($('files').hidden)reset(e.message);else $('err').textContent=e.message;
@@ -82,13 +84,13 @@ const byName=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'});
 const date=new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 document.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{
   sign=sort===b.dataset.sort?-sign:1;sort=b.dataset.sort;
-  document.querySelectorAll('[data-sort]').forEach(x=>x.textContent=({name:'名称',size:'大小',time:'修改时间'})[x.dataset.sort]+(x===b?(sign===1?' ↑':' ↓'):''));
+  document.querySelectorAll('[data-sort]').forEach(x=>x.firstChild.textContent=({name:'名称',size:'大小',time:'修改时间'})[x.dataset.sort]+(x===b?(sign===1?' ↑':' ↓'):''));
   draw();
 });
-$('refresh').onclick=()=>openPath(path);
+$('refresh').onclick=()=>{folderSizes.clear();return openPath(path);};
 $('more').onclick=()=>{limit+=200;draw();};
 $('search').oninput=()=>{limit=200;draw();};
-function download(id,zipped=false){
+function nativeDownload(id,zipped=false){
   const form=el('form');form.method='post';form.action=zipped?'/zip':'/download';
   for(const [k,v] of Object.entries({key,id})){
     const input=el('input');input.type='hidden';input.name=k;input.value=v;form.append(input);
@@ -100,7 +102,7 @@ $('dismiss').onclick=()=>$('dialog').close();
 $('folderForm').onsubmit=async e=>{
   e.preventDefault();const name=$('folderName').value.trim();if(!name)return;
   $('dialog').close();
-  try{await api('/mkdir',{'X-Id':current().id,'X-Name':encodeURIComponent(name)});$('search').value='';await openPath(path);}
+  try{const folder=await api('/mkdir',{'X-Id':current().id,'X-Name':encodeURIComponent(name)});$('search').value='';await openPath(path,{select:folder.id});}
   catch(err){$('err').textContent=err.message;}
 };
 

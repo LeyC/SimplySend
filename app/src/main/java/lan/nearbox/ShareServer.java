@@ -60,7 +60,31 @@ final class ShareServer implements Closeable {
     final List<String> notes=new CopyOnWriteArrayList<>();
     private final Map<String,Part> parts=new ConcurrentHashMap<>();
     private static final String BIN="NBTrash-",PART="NBPart-";
-    private static class Part{Entry dir,tmp;String name,mode,actual,owner;long size,offset;boolean skipped;}
+    private static class Part{Entry dir,tmp;String name,mode,actual,owner,sha;long size,offset;boolean skipped;}
+    private final Map<String,String> receipts=Collections.synchronizedMap(new LinkedHashMap<String,String>(){
+        protected boolean removeEldestEntry(Map.Entry<String,String> e){return size()>1024;}
+    });
+    final AtomicLong incoming=new AtomicLong(),outgoing=new AtomicLong();
+    volatile long pulse;
+    volatile String rates="接收 0 KB/s   ·   发送 0 KB/s";
+    private long sampled=System.nanoTime();
+    private final Map<String,FolderScan> scans=new ConcurrentHashMap<>();
+    private static String speed(long bytes,double t){
+        double kb=bytes/1024.0/t;
+        return String.format(Locale.US,kb>=1024?"%.1f MB/s":"%.0f KB/s",kb>=1024?kb/1024:kb);
+    }
+    void sample(){
+        long now=System.nanoTime();
+        double dt=(now-sampled)/1e9;sampled=now;
+        rates="接收 "+speed(incoming.getAndSet(0),dt)+"   ·   发送 "+speed(outgoing.getAndSet(0),dt);
+    }
+    private OutputStream counted(OutputStream out){
+        return new FilterOutputStream(out){
+            @Override public void write(byte[] b,int off,int len)throws IOException{this.out.write(b,off,len);outgoing.addAndGet(len);}
+            @Override public void write(int b)throws IOException{this.out.write(b);outgoing.incrementAndGet();}
+        };
+    }
+    private static final class BadHash extends IOException{}
     volatile String fingerprint="";
     String label="jc";
     private final int prefix;
@@ -143,7 +167,7 @@ final class ShareServer implements Closeable {
         }
         failures=0; return 200;
     }
-    private static String quote(String s){
+    static String quote(String s){
         StringBuilder b=new StringBuilder("\"");
         for(int i=0;i<s.length();i++){
             char c=s.charAt(i);
@@ -186,7 +210,7 @@ final class ShareServer implements Closeable {
             "Cache-Control: no-store\r\nContent-Type: "+type+"\r\n"+
             (length<0?"":"Content-Length: "+length+"\r\n")+extra+
             "X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n"+
-            "Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'\r\n\r\n"));
+            "Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'\r\n\r\n"));
     }
     private static void json(OutputStream out,int status,String json) throws IOException{
         byte[] data=bytes(json);header(out,status,"application/json; charset=utf-8",data.length,"");out.write(data);
@@ -209,7 +233,7 @@ final class ShareServer implements Closeable {
             !name.matches(".*[\\\\/:*?\"<>|\\p{Cntrl}].*") && name.indexOf('\n')<0 && name.indexOf('\r')<0 &&
             !name.endsWith(".") && name.trim().equals(name);
     }
-private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith(PART);}
+    static boolean internal(String s){return s.startsWith(BIN)||s.startsWith(PART);}
     private static String pack(String s){return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes(s));}
     private static String unpack(String s){return new String(Base64.getUrlDecoder().decode(s),StandardCharsets.UTF_8);}
     private static String decoded(Map<String,String> h,String field)throws IOException{
@@ -263,7 +287,7 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
             }
         }
         lastUse=System.nanoTime();
-        String key=token();devices.put(key,peer());if(known)trusted.put(key,id);
+        String key=token();devices.put(key,peer());pulse=System.nanoTime();if(known)trusted.put(key,id);
         json(out,200,"{\"key\":"+quote(key)+",\"grant\":"+quote(grant)+"}");
     }
     private synchronized void log(String verb,String name){
@@ -377,6 +401,8 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
         Part p=parts.get(id);
         if(p!=null){if(!p.owner.equals(key)||!p.dir.id.equals(dir.id))throw new IOException();return p;}
         p=new Part();p.name=decoded(h,"x-name");p.dir=dir;p.owner=key;
+        p.sha=h.getOrDefault("x-sha256","");
+        if(!p.sha.matches("[A-Za-z0-9+/]{43}="))throw new BadHash();
         p.size=Long.parseLong(h.get("x-size"));p.mode=h.getOrDefault("x-policy","keep");
         if(!valid(p.name)||p.size<0)throw new IOException();
         if("skip".equals(p.mode)&&child(dir,p.name)!=null){p.actual=p.name;p.offset=p.size;p.skipped=true;}
@@ -413,12 +439,25 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
             if(op.equals("/chunk")&&p.actual==null){
                 long offset=Long.parseLong(h.get("x-offset"));
                 if(offset!=p.offset||len>4194304||p.offset+len>p.size)throw new IOException();
-                byte[] data=new byte[(int)len];new DataInputStream(in).readFully(data);
+                byte[] data=new byte[(int)len];
+                for(int pos=0;pos<data.length;){
+                    int n=in.read(data,pos,Math.min(65536,data.length-pos));
+                    if(n<0)throw new EOFException();
+                    pos+=n;incoming.addAndGet(n);
+                }
                 if(stopped)throw new IOException();
                 try(OutputStream out=p.offset==0?fs.write(p.tmp):fs.append(p.tmp)){out.write(data);}
                 catch(IOException ex){parts.remove(id);discardPart(p);throw ex;}
                 p.offset+=len;
-                if(p.offset==p.size)finishPart(p);
+                if(p.offset==p.size){
+                    try{
+                        if(!p.sha.equals(digest(p.tmp)))throw new BadHash();
+                    }catch(Exception failed){
+                        discardPart(p);parts.remove(id);throw new BadHash();
+                    }
+                    if(stopped||!devices.containsKey(key))throw new IOException();
+                    finishPart(p);
+                }
             }
             return partReply(p);
         }
@@ -477,16 +516,17 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
         if((!host.equals(authority) && (localName.isEmpty() || !localName.equalsIgnoreCase(authority))) ||
            (h.containsKey("origin") && !(scheme+authority).equalsIgnoreCase(h.get("origin"))) ||
            h.containsKey("transfer-encoding")){error(out,403,"仅允许通过手机显示的地址访问");return;}
+        if(path.equals("/pane"))path="/";
         if("GET".equals(req[0]) && assets.containsKey(path)){
             byte[] data=assets.get(path);
-            header(out,200,path.endsWith(".js")?"text/javascript; charset=utf-8":path.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8",data.length,"");
+            header(out,200,path.endsWith(".js")?"text/javascript; charset=utf-8":path.endsWith(".css")?"text/css; charset=utf-8":path.endsWith(".webmanifest")?"application/manifest+json":path.endsWith(".svg")?"image/svg+xml":"text/html; charset=utf-8",data.length,"");
             out.write(data);return;
         }
         if("GET".equals(req[0]) && (path.startsWith("/view/")||path.startsWith("/thumb/"))){
             String[] info=path.split("/");
             if(info.length!=4||!authenticated(media.get(info[2]))){error(out,401,"请重新配对");return;}
             transfers.incrementAndGet();
-            try{stream(lookup(info[3]),h.get("range"),out,info[1].equals("thumb"));}
+            try{stream(lookup(info[3]),h.get("range"),counted(out),info[1].equals("thumb"));}
             finally{lastUse=System.nanoTime();transfers.decrementAndGet();}
             return;
         }
@@ -508,13 +548,27 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
             }
         }
         if(!authenticated(key)){error(out,401,"请重新配对");return;}
+        pulse=System.nanoTime();
+        if(path.equals("/pulse")){json(out,200,"{}");return;}
         Entry entry=path.equals("/zip")?seen.get("root"):id==null?null:seen.get(id);
         if(entry==null){error(out,404,"请刷新目录后重试");return;}
         lastUse=System.nanoTime();
         transfers.incrementAndGet();
         boolean sending=false;
         try {
-            if(path.equals("/session")){
+            String job=key+":"+h.getOrDefault("x-job","");
+            if(path.equals("/receipt")){
+                json(out,200,"{\"sha\":"+quote(receipts.getOrDefault(job,""))+"}");
+            }else if(path.equals("/analysis") && entry.dir){
+                FolderScan scan=new FolderScan(fs);
+                if(scans.putIfAbsent(key,scan)!=null){error(out,409,"已有扫描任务，请稍候");return;}
+                try{json(out,200,scan.run(entry,()->stopped||!devices.containsKey(h.get("x-key"))));}
+                finally{scans.remove(key);}
+            }else if(path.equals("/scanStatus")){
+                FolderScan task=scans.get(key);
+                if(task!=null&&"cancel".equals(h.get("x-action")))task.cancelled=true;
+                json(out,200,"{\"count\":"+(task==null?0:task.count)+"}");
+            }else if(path.equals("/session")){
                 String ticket=token();media.put(ticket,key);
                 json(out,200,"{\"ticket\":"+quote(ticket)+",\"quick\":"+quote(state.get("quick:"+scope))+"}");
             }else if(path.equals("/quick")){
@@ -563,10 +617,12 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
                 for(String uid:ids)lookup(uid);
                 sending=true;
                 header(out,200,"application/zip",-1,"Content-Disposition: attachment; filename=\"NearBox.zip\"\r\n");
-                try(ZipOutputStream z=new ZipOutputStream(new BufferedOutputStream(out,131072))){
+                MessageDigest sum=MessageDigest.getInstance("SHA-256");
+                try(ZipOutputStream z=new ZipOutputStream(new BufferedOutputStream(new java.security.DigestOutputStream(counted(out),sum),131072))){
                     z.setLevel(0);Set<String> used=new HashSet<>();
                     for(String uid:ids){Entry item=lookup(uid);zip(item,used.add(item.name)?"":uid.substring(0,6)+"/",z,0);}
-                    z.finish();
+                    z.finish();z.flush();
+                    receipts.put(job,Base64.getEncoder().encodeToString(sum.digest()));
                 }
                 log("打包下载",ids.length+" 项");
             }else if(download && !entry.dir){
@@ -576,7 +632,9 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
                     String enc=URLEncoder.encode(entry.name,"UTF-8").replace("+","%20");
                     sending=true;
                     header(out,200,"application/octet-stream",entry.size,"Content-Disposition: attachment; filename=\"download\"; filename*=UTF-8''"+enc+"\r\n");
-                    copy(file,out,entry.size);
+                    MessageDigest sum=MessageDigest.getInstance("SHA-256");
+                    copy(file,new java.security.DigestOutputStream(counted(out),sum),entry.size);
+                    receipts.put(job,Base64.getEncoder().encodeToString(sum.digest()));
                     log("发送",entry.name);
                 }
             } else if(path.equals("/list") && entry.dir){
@@ -600,6 +658,8 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
                 parents.put(created.id,entry);
                 json(out,200,"{\"name\":"+quote(created.name)+",\"id\":"+quote(remember(created))+"}");
             } else error(out,404,"请刷新目录");
+        } catch(BadHash e){
+            error(out,422,"SHA-256 校验失败，未替换原文件");
         } catch(Exception e){
             if(!sending)error(out,500,"操作未完成，请检查重名、空间、权限或目录下是否有回收项");
         } finally {lastUse=System.nanoTime();transfers.decrementAndGet();}

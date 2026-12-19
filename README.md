@@ -1,10 +1,10 @@
 # 近传 NearBox
 
-原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS 3.6.2 和 SLF4J API 2.0.7，许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「近传-2.1-使用说明.md」。
+2.2.0 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS 3.6.2 和 SLF4J API 2.0.7。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「近传-2.2-使用说明.md」。
 
 ## Windows 构建
 
-准备 JDK 17、Android SDK Platform 35 和 Build Tools 35.0.0。在 PowerShell 7 配置 JAVA_HOME 和 ANDROID_HOME 后运行：
+准备 JDK 17、Android SDK Platform 35 和 Build Tools 35.0.0。在 PowerShell 7 配置 JAVA_HOME 和 ANDROID_HOME 后运行下列命令。
 
 ```powershell
 ./build.ps1
@@ -20,27 +20,26 @@
 - LanService.java 管理前台服务、Wi-Fi 地址、通知、空闲停止和网络变化。
 - PhoneFiles.java 通过 DocumentsContract 访问本地共享目录。
 - AllStorage.java 和 DiskFiles.java 处理全部共享存储授权、存储卷和文件读写。LocalName.java 在 Wi-Fi 上通过 mDNS 发布主机名。
-- ShareServer.java 实现受限 HTTP 接口、配对、随机条目标识及流式文件读写。
+- ShareServer.java 实现受限 HTTP 接口、配对、随机条目标识及流式文件读写。FolderScan.java 负责目录统计和占用排行。
 - LocalTls.java 通过 JCA 生成每台设备的自签名证书并初始化 TLS。PhoneState.java 负责回收站索引、授权记录、日志和缩略图。QuickTile.java 负责安卓快捷开关。
 - app/src/main/assets 存放电脑端页面、样式及脚本。
 
 ## 测试
 
-test 下的测试程序独立于 APK。浏览器集成测试需 JDK 17、Node.js 24、playwright-core 和 Chrome，CHROME 环境变量指向浏览器可执行文件。在工程目录下安装测试依赖并执行：
+test 下的测试程序独立于 APK。浏览器集成测试需 JDK 17、Node.js 24、playwright-core 和 Chrome，CHROME 环境变量指向浏览器可执行文件。在工程目录下安装测试依赖并运行下列命令。
 
 ```powershell
 npm install --no-save playwright-core
 New-Item -ItemType Directory -Force test-run
 Set-Location test-run
-javac -encoding UTF-8 -d . ../app/src/main/java/lan/nearbox/ShareServer.java ../app/src/main/java/lan/nearbox/DiskFiles.java ../app/src/main/java/lan/nearbox/LocalTls.java ../test/Fixture.java
+javac -encoding UTF-8 -d . ../app/src/main/java/lan/nearbox/ShareServer.java ../app/src/main/java/lan/nearbox/DiskFiles.java ../app/src/main/java/lan/nearbox/LocalTls.java ../app/src/main/java/lan/nearbox/FolderScan.java ../test/Fixture.java
 node ../test/smoke.cjs
 node ../test/smoke.cjs --disk
 node ../test/v2.cjs
 node ../test/v21.cjs
+node ../test/v22.cjs
 javac -cp "../libs/*" -d . ../test/NameTest.java
 java -cp ".;../libs/*" NameTest
 ```
 
 测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。测试框架和编译工具均未打包。
-
-

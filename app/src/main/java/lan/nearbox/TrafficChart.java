@@ -12,7 +12,7 @@ final class TrafficChart extends View {
     TrafficChart(Context c,ShareServer srv,boolean dark){
         super(c);s=srv;scale=getResources().getDisplayMetrics().density;
         colors=new int[]{dark?0xff83adff:0xff285be8,dark?0xff32dfc1:0xff069c87};
-        setContentDescription("最近 60 秒的接收和发送速度");
+        setContentDescription(Lang.text(c, R.string.msg_send_and_receive_speeds_over_the));
     }
     @Override protected void onDraw(Canvas canvas){
         float w=getWidth(),h=getHeight()-4*scale;

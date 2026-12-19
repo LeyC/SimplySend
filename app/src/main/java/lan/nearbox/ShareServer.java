@@ -70,7 +70,7 @@ final class ShareServer implements Closeable {
     });
     final AtomicLong incoming=new AtomicLong(),outgoing=new AtomicLong();
     volatile boolean readOnly;
-    volatile String deviceName="近传",lastIssue="";
+    volatile String deviceName="简传",lastIssue="";
     volatile long pulse;
     final long[][] chart=new long[2][60];
     private final Map<String,Archives> archives=new ConcurrentHashMap<>();
@@ -200,6 +200,7 @@ final class ShareServer implements Closeable {
     private String listing(Entry dir) throws IOException {
         long[] capacity=fs.space(dir);
         StringBuilder b=new StringBuilder("{\"name\":").append(quote(dir.name))
+            .append(",\"storageLabel\":").append(fs instanceof DiskFiles && (dir.id.equals("volumes") || dir.id.equals(seen.get("root").id)))
             .append(",\"total\":").append(capacity[0]).append(",\"free\":").append(capacity[1])
             .append(",\"scope\":").append(quote(scope))
             .append(",\"writable\":").append(!readOnly&&fs.writable(dir)).append(",\"items\":[");
@@ -582,7 +583,7 @@ final class ShareServer implements Closeable {
         if(path.equals("/pane"))path="/";
         if("GET".equals(req[0]) && assets.containsKey(path)){
             byte[] data=assets.get(path);
-            header(out,200,path.endsWith(".js")?"text/javascript; charset=utf-8":path.endsWith(".css")?"text/css; charset=utf-8":path.endsWith(".webmanifest")?"application/manifest+json":path.endsWith(".svg")?"image/svg+xml":"text/html; charset=utf-8",data.length,"");
+            header(out,200,path.endsWith(".js")?"text/javascript; charset=utf-8":path.endsWith(".css")?"text/css; charset=utf-8":path.endsWith(".webmanifest")?"application/manifest+json":path.endsWith(".png")?"image/png":"text/html; charset=utf-8",data.length,"");
             out.write(data);return;
         }
         if("GET".equals(req[0]) && (path.startsWith("/view/")||path.startsWith("/thumb/"))){
@@ -707,7 +708,7 @@ final class ShareServer implements Closeable {
                 String[] ids=id.split(",");
                 for(String uid:ids)lookup(uid);
                 sending=true;
-                header(out,200,"application/zip",-1,"Content-Disposition: attachment; filename=\"NearBox.zip\"\r\n");
+                header(out,200,"application/zip",-1,"Content-Disposition: attachment; filename=\"SimplySend.zip\"\r\n");
                 MessageDigest sum=MessageDigest.getInstance("SHA-256");
                 try(ZipOutputStream z=new ZipOutputStream(new BufferedOutputStream(new java.security.DigestOutputStream(counted(out),sum),131072))){
                     z.setLevel(0);Set<String> used=new HashSet<>();

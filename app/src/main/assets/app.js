@@ -17,7 +17,7 @@ function updateControls(){
 $('shortcut').onclick=()=>{
   const link=el('a');
   const file=new Blob(['[InternetShortcut]\r\nURL='+location.origin+'/\r\n'],{type:'application/octet-stream'});
-  link.href=URL.createObjectURL(file);link.download='近传.url';
+  link.href=URL.createObjectURL(file);link.download=uiText('简传.url');
   document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 };
@@ -33,10 +33,14 @@ function reset(msg=''){
 async function api(route,headers={},body=''){
   let res;
   try{res=await fetch(route,{method:'POST',headers:{'X-Key':key,'X-Id':'root',...headers},body});}
-  catch{throw Error('无法连接手机，请检查 Wi-Fi 和共享状态');}
+  catch{throw Error(uiText('无法连接手机，请检查 Wi-Fi 和共享状态'));}
   const result=await res.json();
+  if(result.error)result.error=uiText(result.error);
+  if(route==='/archiveStatus'&&result.step)result.step=uiText(result.step);
+  if(route==='/history'&&result.text)result.text=uiText.history(result.text);
+  if(route==='/list'&&result.storageLabel)result.name=uiText(result.name);
   if(res.status===401)reset(result.error);
-  if(!res.ok)throw Error(result.error||'请求失败');
+  if(!res.ok)throw Error(result.error||uiText('请求失败'));
   return result;
 }
 $('code').oninput=e=>{
@@ -45,13 +49,13 @@ $('code').oninput=e=>{
 };
 $('login').onsubmit=async e=>{
   e.preventDefault();const code=$('code').value.replace(/\D/g,'');
-  if(code.length!==6){$('warning').textContent='请输入 6 位数字';return;}
+  if(code.length!==6){$('warning').textContent=uiText('请输入 6 位数字');return;}
   $('connect').disabled=true;
   try{await pair({'X-Code':code,'X-Remember':$('remember').value});}
   catch(err){$('warning').textContent=err.message;}
   finally{$('connect').disabled=false;}
 };
-$('exit').onclick=async()=>{if(!(busy||working||activeTask)||confirm('将中断当前传输，确定断开吗？')){cancel();localStorage.removeItem('trusted');try{await api('/disconnect');}catch{}reset();}};
+$('exit').onclick=async()=>{if(!(busy||working||activeTask)||confirm(uiText('将中断当前传输，确定断开吗？'))){cancel();localStorage.removeItem('trusted');try{await api('/disconnect');}catch{}reset();}};
 async function openPath(next,opts={}){
   scanId++;
   rememberPosition();
@@ -80,11 +84,11 @@ function size(n){
   let u=0;while(n>=1024&&u<4){n/=1024;u++;}
   return (u?n.toFixed(1):n)+' '+['B','KB','MB','GB','TB'][u];
 }
-const byName=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'});
-const date=new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+const byName=new Intl.Collator(uiText.locale,{numeric:true,sensitivity:'base'});
+const date=new Intl.DateTimeFormat(uiText.locale,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 document.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{
   sign=sort===b.dataset.sort?-sign:1;sort=b.dataset.sort;
-  document.querySelectorAll('[data-sort]').forEach(x=>x.firstChild.textContent=({name:'名称',size:'大小',time:'修改时间'})[x.dataset.sort]+(x===b?(sign===1?' ↑':' ↓'):''));
+  document.querySelectorAll('[data-sort]').forEach(x=>x.firstChild.textContent=({name:uiText('名称'),size:uiText('大小'),time:uiText('修改时间')})[x.dataset.sort]+(x===b?(sign===1?' ↑':' ↓'):''));
   draw();
 });
 $('refresh').onclick=()=>{folderSizes.clear();return openPath(path);};

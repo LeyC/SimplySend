@@ -1,5 +1,5 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),{spawn,execFileSync}=require('child_process');
-const {chromium}=require('playwright-core'),cp='.'+path.delimiter+'../NearBox/libs/*';
+const {chromium}=require('playwright-core'),cp='.'+path.delimiter+path.resolve(__dirname,'../libs/*');
 let browser,page,srv;const errors=[];
 async function fixture(ro=false){
  srv=spawn('java',['-Dnearbox.readonly='+ro,'-cp',cp,'lan.nearbox.Fixture',path.resolve(__dirname,'../app/src/main/assets'),'disk'],{windowsHide:true,stdio:['pipe','pipe','inherit']});
@@ -7,7 +7,7 @@ async function fixture(ro=false){
  const [url,pin,...dir]=line.split(' '),root=dir.join(' ');
  for(const n of ['Documents','DCIM','Download','Movies','Pictures','Music','工作资料','相机备份','Documents/旅行相册','相机备份/十二月'])fs.mkdirSync(path.join(root,n));
  for(const [file,n]of [['年末计划.docx',62150],['城市漫步.jpg',4051910],['会议纪要.pdf',869301],['露营清单.xlsx',42364],['旅行短片.mp4',6750424],['读书笔记.md',38764],['旅行相册/周末游记.txt',7603],['.test',5]])fs.writeFileSync(path.join(root,'Documents',file),Buffer.alloc(n,65));
- page=await browser.newPage({viewport:{width:1520,height:1000},acceptDownloads:true});page.setDefaultTimeout(20000);
+ page=await browser.newPage({locale:'zh-CN',viewport:{width:1520,height:1000},acceptDownloads:true});page.setDefaultTimeout(20000);
  page.on('pageerror',e=>{errors.push(e);console.error(e)});page.on('dialog',d=>d.accept());
  page.on('console',m=>{if(m.type()==='error')console.log(m.text())});await page.goto(url);await page.fill('#code',pin);await page.click('#connect');await page.waitForSelector('#tabs .tab');
  return root;
@@ -91,3 +91,4 @@ const api=(route,h={},body='')=>page.evaluate(([r,h,b])=>api(r,h,b),[route,h,bod
  assert.equal(errors.length,0);
  console.log('Read-only server rejected 13 mutation routes and allowed browsing');
 })().catch(async e=>{console.error(e);process.exitCode=1;if(page&&!page.isClosed()){console.error((await page.innerText('body')).slice(-450));await page.screenshot({path:'v30error.png'});}}).finally(async()=>{await close();if(browser)await browser.close()});
+

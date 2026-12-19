@@ -1,6 +1,6 @@
-# 近传 NearBox
+# 简传 Simply Send
 
-3.0.0 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「近传-3.0-使用说明.md」。
+3.1.0 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「简传-3.1-使用说明.md」。
 
 ## Windows 构建
 
@@ -14,6 +14,13 @@
 
 首次构建默认在工程父目录的 signing 文件夹生成本地私钥及随机口令文件，可用 -Keys 指定独立的安全目录。请妥善保管这两个文件，勿将其发布。源码压缩包不包含此次签名密钥。自行生成新密钥签名的 APK 不能直接覆盖旧版，更新需沿用相同签名并提高清单中的版本号。
 
+## 语言与图标
+
+- 包名、协议中的 nearbox 标记、密钥别名和本地存储键保留旧值以便原地升级。对外分发时将 build/NearBox.apk 复制为 SimplySend-3.1.0.apk。
+- Android 使用 values 和 values-zh 中的字符串资源。Lang.java 在 Android 13 及以上调用系统应用语言功能，在旧版 Android 通过本机偏好切换。系统语言为中文时默认使用简体中文，其他语言默认使用英文。
+- language.js 管理网页界面语言和服务端提示翻译。language.css 提供宽窄屏样式。浏览器设置与 Android 端互相独立。更新网页后重新生成设备中心。
+- celadon.png 为已选青瓷绿原图。Android 和浏览器各有一份，launcher.xml 提供图标遮罩安全边距，arrows.xml 用于单色图标。
+
 ## 主要文件
 
 - Home.java 显示共享状态，调用系统目录选择器并持久保存选中目录的授权。
@@ -25,7 +32,7 @@
 - app/src/main/assets 存放电脑端页面、样式及脚本。
 
 - Archives.java 通过 Zip4j 和 Commons Compress 操作压缩包。TrafficChart.java 绘制速度，PhoneState.java 写入历史流量。SettingsFile.java 仅导入导出指定字段。
-- hub.js 提供设备入口、标签页和压缩面板，queue.js 运行并发任务。运行 node device-center.cjs 近传-设备中心.html 生成独立入口。
+- hub.js 提供设备入口、标签页和压缩面板，queue.js 运行并发任务。运行 node device-center.cjs 简传-设备中心.html 生成独立入口。
 
 ## 测试
 
@@ -35,6 +42,7 @@ test 下的测试程序独立于 APK。浏览器集成测试需 JDK 17、Node.js
 npm install --no-save playwright-core
 New-Item -ItemType Directory -Force test-run
 Set-Location test-run
+node ../device-center.cjs 简传-设备中心.html
 javac -encoding UTF-8 -cp "../libs/*" -d . ../app/src/main/java/lan/nearbox/Archives.java ../test/ArchiveSamples.java ../app/src/main/java/lan/nearbox/ShareServer.java ../app/src/main/java/lan/nearbox/DiskFiles.java ../app/src/main/java/lan/nearbox/LocalTls.java ../app/src/main/java/lan/nearbox/FolderScan.java ../test/Fixture.java
 node ../test/smoke.cjs
 node ../test/smoke.cjs --disk
@@ -42,8 +50,11 @@ node ../test/v2.cjs
 node ../test/v21.cjs
 node ../test/v22.cjs
 node ../test/v30.cjs
+node ../test/v31.cjs
+node ../test/center.cjs
 javac -cp "../libs/*" -d . ../test/NameTest.java
 java -cp ".;../libs/*" NameTest
 ```
 
-测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。PhonePreview.java 另需 nativeruntime-dist-compat 1.0.16 用于 Android 控件绘制。测试框架和编译工具均未打包。
+测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java 和 LanguageTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。PhonePreview.java 另需 nativeruntime-dist-compat 1.0.16 用于 Android 控件绘制。测试框架和编译工具均未打包。
+

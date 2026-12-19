@@ -8,7 +8,7 @@ public class QuickTile extends TileService {
     public void onStartListening(){
         super.onStartListening();Tile t=getQsTile();if(t==null)return;
         t.setState(LanService.active==null?Tile.STATE_INACTIVE:Tile.STATE_ACTIVE);
-        t.setLabel(LanService.active==null?"近传":"停止近传");t.updateTile();
+        t.setLabel(LanService.active==null?Lang.text(this, R.string.app_name):Lang.text(this, R.string.msg_stop_sharing_2));t.updateTile();
     }
     @Override public void onClick(){
         super.onClick();

@@ -12,7 +12,7 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk=35)
+@Config(sdk=35,qualifiers="zh-rCN")
 public class AndroidTest {
     static TextView find(View v,String s){
         if(v instanceof TextView && ((TextView)v).getText().toString().contains(s))return (TextView)v;
@@ -94,3 +94,4 @@ public class AndroidTest {
         }
     }
 }
+

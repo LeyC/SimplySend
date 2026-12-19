@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),{spawn}=require('child_process');
 const {chromium}=require('playwright-core');
-const proc=spawn('java',['-cp','.'+path.delimiter+'../NearBox/libs/*','lan.nearbox.Fixture',path.resolve(__dirname,'../app/src/main/assets'),'disk','tls'],{windowsHide:true,stdio:['pipe','pipe','inherit']});
+const proc=spawn('java',['-cp','.'+path.delimiter+path.resolve(__dirname,'../libs/*'),'lan.nearbox.Fixture',path.resolve(__dirname,'../app/src/main/assets'),'disk','tls'],{windowsHide:true,stdio:['pipe','pipe','inherit']});
 let browser,page;
 (async()=>{
  const info=(await require('events').once(proc.stdout,'data'))[0].toString().trim();
@@ -11,7 +11,7 @@ let browser,page;
  fs.writeFileSync(path.join(root,'项目清单.csv'),'序号,文件');
  fs.writeFileSync(path.join(root,'DCIM','photo.png'),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64'));
  browser=await chromium.launch({executablePath:process.env.CHROME,headless:true});
- const ctx=await browser.newContext({viewport:{width:1440,height:910},ignoreHTTPSErrors:true,acceptDownloads:true});
+ const ctx=await browser.newContext({locale:'zh-CN',viewport:{width:1440,height:910},ignoreHTTPSErrors:true,acceptDownloads:true});
  page=await ctx.newPage();page.setDefaultTimeout(6000);
  page.on('pageerror',e=>console.error(e.message));
  page.on('dialog',d=>d.accept(d.type()==='prompt'?'renamed.txt':undefined));
@@ -81,3 +81,4 @@ let browser,page;
  await row('Download').waitFor();await page.waitForTimeout(350);await page.screenshot({path:'night.png'});
  console.log('Search passed');
 })().catch(async e=>{console.error(e);process.exitCode=1;if(page)await page.screenshot({path:'v2error.png'});}).finally(async()=>{if(browser)await browser.close();proc.stdin.end('q');});
+

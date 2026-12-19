@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="lan.nearbox" android:versionCode="6" android:versionName="3.0.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="lan.nearbox" android:versionCode="7" android:versionName="3.1.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-    <application android:requestLegacyExternalStorage="true" android:label="近传" android:icon="@drawable/icon" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false">
+    <application android:requestLegacyExternalStorage="true" android:label="@string/app_name" android:localeConfig="@xml/locales_config" android:icon="@mipmap/launcher" android:roundIcon="@mipmap/launcher" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false">
         <activity android:name=".Home" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -20,7 +20,7 @@
             </intent-filter>
         </activity>
         <service android:name=".LanService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="dataSync"/>
-        <service android:name=".QuickTile" android:exported="true" android:icon="@drawable/arrows" android:label="近传" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+        <service android:name=".QuickTile" android:exported="true" android:icon="@drawable/arrows" android:label="@string/app_name" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
         </service>
     </application>

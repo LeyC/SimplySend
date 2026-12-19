@@ -8,7 +8,7 @@ import java.io.*;
 import java.net.*;
 import java.util.*;
 
-public final class LanService extends Service {
+public final class LanService extends Service implements SharedPreferences.OnSharedPreferenceChangeListener {
     static volatile ShareServer active;
     static volatile boolean starting;
     static volatile String message="";
@@ -41,7 +41,7 @@ public final class LanService extends Service {
         String name=ssid(ctx);
         return !name.isEmpty()&&p.getStringSet("nets",Collections.emptySet()).contains(name);
     }
-    static String device(SharedPreferences p){return p.getString("device",Build.MODEL==null?"安卓设备":Build.MODEL);}
+    static String device(SharedPreferences p){return p.getString("device",Build.MODEL==null?"Android":Build.MODEL);}
 
     private final LocalName localName=new LocalName();
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -60,16 +60,30 @@ public final class LanService extends Service {
         try{android.service.quicksettings.TileService.requestListeningState(this,new ComponentName(this,QuickTile.class));}catch(Exception ignored){}
     }
     private static final String CHANNEL="sharing";
+    @Override public void onCreate(){
+        super.onCreate();
+        getSharedPreferences(PREFS,0).registerOnSharedPreferenceChangeListener(this);
+    }
+    @Override public void onSharedPreferenceChanged(SharedPreferences prefs,String key){
+        if(Lang.KEY.equals(key))refreshLanguage();
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c){
+        super.onConfigurationChanged(c);refreshLanguage();
+    }
+    private void refreshLanguage(){
+        if(!closed && server!=null){foreground();refreshTile();}
+    }
+
     private void foreground(){
         NotificationManager nm=getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL,"局域网共享",NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL,Lang.text(LanService.this, R.string.msg_local_file_sharing),NotificationManager.IMPORTANCE_LOW));
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,Home.class),PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,LanService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE);
         startForeground(1,new Notification.Builder(this,CHANNEL)
-            .setSmallIcon(R.drawable.arrows).setContentTitle(all?"近传 · 正在共享全部共享存储":"近传 · 正在共享文件夹")
-            .setContentText("点击查看地址和配对码").setOngoing(true).setContentIntent(open)
+            .setSmallIcon(R.drawable.arrows).setContentTitle(all?Lang.text(LanService.this, R.string.msg_simply_send_sharing_all_accessible_storage):Lang.text(LanService.this, R.string.msg_simply_send_sharing_a_folder))
+            .setContentText(Lang.text(LanService.this, R.string.msg_tap_for_the_address_and_pairing)).setOngoing(true).setContentIntent(open)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .addAction(new Notification.Action.Builder(null,"停止共享",stop).build()).build());
+            .addAction(new Notification.Action.Builder(null,Lang.text(LanService.this, R.string.msg_stop_sharing),stop).build()).build());
     }
     private LinkAddress wifi(){
         ConnectivityManager cm=getSystemService(ConnectivityManager.class);
@@ -93,19 +107,19 @@ public final class LanService extends Service {
     private final Runnable check=new Runnable(){
         @Override public void run(){
             if(closed)return;
-            if(all && !AllStorage.granted(LanService.this)){finish("存储权限已撤销，共享已停止");return;}
+            if(all && !AllStorage.granted(LanService.this)){finish(Lang.text(LanService.this, R.string.msg_sharing_stopped_because_storage_access_was));return;}
             localName.refresh(server);
             if(stopOnExit&&server.pulse!=0&&server.transfers.get()==0&&
                System.nanoTime()-Math.max(server.pulse,server.lastUse)>90000000000L){
-                finish("电脑已断开 90 秒，自动停止共享");return;
+                finish(Lang.text(LanService.this, R.string.msg_sharing_stopped_after_90_seconds_without));return;
             }
             LinkAddress addr=null;
             try {addr=wifi();}catch(Exception ignored){}
             if(addr==null || server.stopped || !server.host.startsWith(addr.getAddress().getHostAddress()+":")){
-                finish("网络已变化，共享已停止");return;
+                finish(Lang.text(LanService.this, R.string.msg_sharing_stopped_because_the_network_changed));return;
             }
             if(idle>0&&server.transfers.get()==0 && System.nanoTime()-server.lastUse>idle*60000000000L){
-                finish("已空闲 "+idle+" 分钟，自动停止共享");return;
+                finish(Lang.text(LanService.this, R.string.msg_sharing_stopped_after)+idle+Lang.text(LanService.this, R.string.msg_minutes_of_inactivity));return;
             }
             ui.postDelayed(this,3000);
         }
@@ -114,18 +128,18 @@ public final class LanService extends Service {
         if(i==null || STOP.equals(i.getAction())){finish("");return START_NOT_STICKY;}
         if(server!=null || closed)return START_NOT_STICKY;
         all=getSharedPreferences(PREFS,0).getBoolean(ALL,false);
-        try {foreground();}catch(Exception e){finish("无法启动前台服务，请检查应用权限");return START_NOT_STICKY;}
+        try {foreground();}catch(Exception e){finish(Lang.text(LanService.this, R.string.msg_cannot_start_the_sharing_service_check));return START_NOT_STICKY;}
         String saved=getSharedPreferences(PREFS,0).getString(TREE,"");
         new Thread(()->{
             try{
                 LinkAddress a=wifi();
-                if(a==null){ui.post(()->finish("请连接有 IPv4 地址的 Wi-Fi 后重试"));return;}
+                if(a==null){ui.post(()->finish(Lang.text(LanService.this, R.string.msg_connect_to_wi_fi_with_an)));return;}
                 SharedPreferences config=getSharedPreferences(PREFS,0);defaults(this,config);
                 if((config.getBoolean("restrict",false)||"auto".equals(i.getAction()))&&!trusted(this,config)){
-                    ui.post(()->finish("当前 Wi-Fi 不在可信列表或无法识别，请检查定位权限和共享设置"));return;
+                    ui.post(()->finish(Lang.text(LanService.this, R.string.msg_this_network_is_untrusted_or_unavailable)));return;
                 }
                 Map<String,byte[]> web=new HashMap<>();
-                for(String file:new String[]{"index.html","app.js","style.css","tools.js","tools.css","plus.js","plus.css","hash.js","manifest.webmanifest","nearbox.svg","hub.js","hub.css","queue.js"}){
+                for(String file:new String[]{"index.html","app.js","style.css","tools.js","tools.css","plus.js","plus.css","hash.js","manifest.webmanifest","manifest-en.webmanifest","celadon.png","language.js","language.css","hub.js","hub.css","queue.js"}){
                     try(InputStream in=getAssets().open(file)){
                         ByteArrayOutputStream buf=new ByteArrayOutputStream();byte[] block=new byte[8192];int n;
                         while((n=in.read(block))!=-1)buf.write(block,0,n);
@@ -149,7 +163,7 @@ public final class LanService extends Service {
                     refreshTile();
                     localName.start(getApplicationContext(),a.getAddress(),ready);
                 });
-            }catch(Exception e){ui.post(()->finish("启动失败，请检查 Wi-Fi、局域网和存储权限"));}
+            }catch(Exception e){ui.post(()->finish(Lang.text(LanService.this, R.string.msg_cannot_start_sharing_check_wi_fi)));}
         },"NearBox start").start();
         return START_NOT_STICKY;
     }
@@ -164,7 +178,7 @@ public final class LanService extends Service {
         active=null;starting=false;stopForeground(STOP_FOREGROUND_REMOVE);
         refreshTile();
     }
-    @Override public void onTimeout(int startId,int type){finish("已达到系统后台时限，请重新开启");}
-    @Override public void onDestroy(){shutdown();super.onDestroy();}
+    @Override public void onTimeout(int startId,int type){finish(Lang.text(LanService.this, R.string.msg_the_system_time_limit_was_reached));}
+    @Override public void onDestroy(){getSharedPreferences(PREFS,0).unregisterOnSharedPreferenceChangeListener(this);shutdown();super.onDestroy();}
     @Override public IBinder onBind(Intent i){return null;}
 }

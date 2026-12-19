@@ -14,10 +14,10 @@ final class PhoneState extends ShareServer.State {
         if(!ctx.getSharedPreferences("local",0).getBoolean("notify",true))return;
         try{
             android.app.NotificationManager nm=ctx.getSystemService(android.app.NotificationManager.class);
-            nm.createNotificationChannel(new android.app.NotificationChannel("connections","设备连接",android.app.NotificationManager.IMPORTANCE_DEFAULT));
+            nm.createNotificationChannel(new android.app.NotificationChannel("connections",Lang.text(ctx, R.string.msg_device_connections),android.app.NotificationManager.IMPORTANCE_DEFAULT));
             android.app.PendingIntent view=android.app.PendingIntent.getActivity(ctx,3,new Intent(ctx,Home.class),android.app.PendingIntent.FLAG_IMMUTABLE);
             nm.notify(3,new android.app.Notification.Builder(ctx,"connections").setSmallIcon(R.drawable.arrows)
-                .setContentTitle("近传 · 有设备已连接").setContentText(ip+"  已配对，点此管理连接").setAutoCancel(true)
+                .setContentTitle(Lang.text(ctx, R.string.msg_simply_send_device_connected)).setContentText(ip+Lang.text(ctx, R.string.msg_paired_tap_to_manage_connections)).setAutoCancel(true)
                 .setVisibility(android.app.Notification.VISIBILITY_PRIVATE).setContentIntent(view).build());
         }catch(Exception ignored){}
     }
@@ -43,13 +43,13 @@ final class PhoneState extends ShareServer.State {
             if(date.startsWith(month))m[col]+=n;
             if(full)rows.computeIfAbsent(date,d->new long[2])[col]+=n;
         }
-        String text="今日接收 "+unit(day[0])+"    发送 "+unit(day[1])+"    本月 "+unit(m[0]+m[1]);
+        String text=Lang.text(ctx, R.string.msg_today)+unit(day[0])+Lang.text(ctx, R.string.msg_label__2)+unit(day[1])+Lang.text(ctx, R.string.msg_month)+unit(m[0]+m[1]);
         if(!full)return text;
-        StringBuilder line=new StringBuilder("今日    "+unit(day[0]+day[1])+"     本月    "+unit(m[0]+m[1])+"\n累计接收 "+unit(all[0])+"     发送 "+unit(all[1])+"\n\n日期                接收           发送\n");
+        StringBuilder line=new StringBuilder(Lang.text(ctx, R.string.msg_today_2)+unit(day[0]+day[1])+Lang.text(ctx, R.string.msg_month_2)+unit(m[0]+m[1])+Lang.text(ctx, R.string.msg_total_received)+unit(all[0])+Lang.text(ctx, R.string.msg_sent)+unit(all[1])+Lang.text(ctx, R.string.msg_date_received_sent));
         for(java.util.Map.Entry<String,long[]> e:rows.entrySet()){
             String d=e.getKey();line.append(d.substring(0,4)+"-"+d.substring(4,6)+"-"+d.substring(6)+"    "+unit(e.getValue()[0])+"    "+unit(e.getValue()[1])+"\n");
         }
-        return line.toString()+"\n含预览和文件传输流量，自升级后开始记录。";
+        return line.toString()+Lang.text(ctx, R.string.msg_includes_previews_and_transfers_since_the);
     }
     @Override String get(String name){return prefs.getString(name,"");}
     @Override void put(String name,String value){

@@ -2,17 +2,17 @@
 const running=new Set();
 const parallel=()=>Math.max(1,Math.min(8,parseInt(localStorage.parallel,10)||3));
 function parallelBox(){
- const row=el('label','inline','并发传输数'),ctrl=el('select');ctrl.className='parallel';
- for(let n=1;n<=8;n++)ctrl.add(new Option(n+' 个任务'+({1:' · 稳定',3:' · 均衡',5:' · 高速'}[n]||''),n));
+ const row=el('label','inline',uiText('并发传输数')),ctrl=el('select');ctrl.className='parallel';
+ for(let n=1;n<=8;n++)ctrl.add(new Option(uiText.count(n,' 个任务')+({1:uiText(' · 稳定'),3:uiText(' · 均衡'),5:uiText(' · 高速')}[n]||''),n));
  ctrl.value=parallel();
  ctrl.onchange=()=>{localStorage.parallel=ctrl.value;hostWindow.pump();};
  row.append(ctrl);return row;
 }
 async function reviewUploads(files,dest,mode){
  const listing=await api('/list',idOf(dest));
- if(!listing.writable)throw Error('当前目录不可写');
+ if(!listing.writable)throw Error(uiText('当前目录不可写'));
  const required=files.reduce((n,f)=>n+(f.size||0),0);
- if(listing.total&&required>listing.free)throw Error('可用空间不足。需要 '+size(required)+'，剩余 '+size(listing.free));
+ if(listing.total&&required>listing.free)throw Error(uiText('可用空间不足。需要 ')+size(required)+uiText('，剩余 ')+size(listing.free));
  if(mode!=='replace')return true;
  const names=new Map(listing.items.map(i=>[i.name.toLowerCase(),i]));
  const hits=files.filter(f=>!f.webkitRelativePath&&names.has(f.name.toLowerCase()));
@@ -20,12 +20,12 @@ async function reviewUploads(files,dest,mode){
  const list=el('div','conflicts');
  for(const f of hits.slice(0,100)){
   const old=names.get(f.name.toLowerCase()),r=el('div','conflict');
-  r.append(el('b','',f.name),el('div','','手机原件 · '+size(old.size)+' · '+fmt(old.time)),el('div','','电脑新版 · '+size(f.size)+' · '+fmt(f.lastModified)));list.append(r);
+  r.append(el('b','',f.name),el('div','',uiText('手机原件 · ')+size(old.size)+' · '+fmt(old.time)),el('div','',uiText('电脑新版 · ')+size(f.size)+' · '+fmt(f.lastModified)));list.append(r);
  }
  return new Promise(resolve=>{
    const close=()=>resolve(false);
-   const ok=button('确认替换',()=>{$('panel').removeEventListener('close',close);$('panel').close();resolve(true);},'primary');
-   panel('同名文件处理',el('p','','发现 '+hits.length+' 个同名文件。已选择替换模式，包含子目录内的同名文件。旧版移入回收站。'),list,ok);
+   const ok=button(uiText('确认替换'),()=>{$('panel').removeEventListener('close',close);$('panel').close();resolve(true);},'primary');
+   panel(uiText('同名文件处理'),el('p','',uiText('发现 ')+uiText.count(hits.length,' 个同名文件。已选择替换模式，包含子目录内的同名文件。旧版移入回收站。')),list,ok);
    $('panel').addEventListener('close',close,{once:true});
  });
 }
@@ -44,8 +44,8 @@ function sendBlock(dir,id,blob,offset,progress,j,last){
   x.open('POST','/chunk');x.responseType='json';x.timeout=last?600000:180000;
   for(const [k,v] of Object.entries({'X-Key':key,'X-Id':dir,'X-Job':id,'X-Offset':offset}))x.setRequestHeader(k,v);
   x.upload.onprogress=e=>progress(offset+e.loaded);
-  x.onload=()=>x.status===200&&x.response?resolve(x.response):reject(Error(x.response?.error||'上传未完成'));
-  x.onerror=x.ontimeout=x.onabort=()=>reject(Error('传输中断'));x.send(blob);
+  x.onload=()=>x.status===200&&x.response?resolve(x.response):reject(Error(uiText(x.response?.error)||uiText('上传未完成')));
+  x.onerror=x.ontimeout=x.onabort=()=>reject(Error(uiText('传输中断')));x.send(blob);
  });
 }
 async function transfer(file,dir,progress,mode,j){
@@ -62,7 +62,7 @@ async function transfer(file,dir,progress,mode,j){
     if(info.done)return info;
     await checkPause(j);
     const offset=info.offset,chunk=file.slice(offset,offset+4194304);
-    if(j)j.phase='上传中';
+    if(j)j.phase=uiText('上传中');
     info=await sendBlock(dir,id,chunk,offset,progress,j,offset+chunk.size===file.size);
     attempt=0;
     if(info.done)return info;
@@ -72,10 +72,10 @@ async function transfer(file,dir,progress,mode,j){
     if(!key||!(/传输中断|无法连接手机/.test(e.message)))throw e;
     if(++attempt>3){
       if(!j)throw e;
-      j.phase='等待网络恢复';freezeJob(j,true);attempt=0;
-      toast('连接中断，恢复网络后请点继续');continue;
+      j.phase=uiText('等待网络恢复');freezeJob(j,true);attempt=0;
+      toast(uiText('连接中断，恢复网络后请点继续'));continue;
     }
-    if(j){j.phase='等待重试 '+attempt+'/3';updateLine(j);}
+    if(j){j.phase=uiText('等待重试 ')+attempt+'/3';updateLine(j);}
     await sleep(800*attempt);
    }finally{if(j)j.xhr=null;else pending=null;}
   }
@@ -84,7 +84,7 @@ async function transfer(file,dir,progress,mode,j){
  }
 }
 function readyToStart(t){
- if(t.state!=='等待'||t.paused)return false;
+ if(t.state!==uiText('等待')||t.paused)return false;
  if(!t.file)return true;
  const dest=JSON.stringify([t.dest.id,t.parts,t.file.name]).toLowerCase();
  return ![...running].some(r=>r.file&&JSON.stringify([r.dest.id,r.parts,r.file.name]).toLowerCase()===dest);
@@ -95,8 +95,8 @@ function pump(){
  let j;
  while(running.size<parallel()&&(j=tasks.find(readyToStart))){
   running.add(j);busy=true;activeTask||=j;
-  Object.assign(j,{state:'传输中',loaded:0,verified:false,started:performance.now(),waited:0,phase:j.file?'准备上传':'下载中'});
-  $('queue').hidden=false;$('pause').hidden=false;$('cancel').textContent='取消当前';$('report').replaceChildren();
+  Object.assign(j,{state:uiText('传输中'),loaded:0,verified:false,started:performance.now(),waited:0,phase:j.file?uiText('准备上传'):uiText('下载中')});
+  $('queue').hidden=false;$('pause').hidden=false;$('cancel').textContent=uiText('取消当前');$('report').replaceChildren();
   executeTransfer(j,generation);
  }
  renderTasks();
@@ -108,26 +108,26 @@ async function executeTransfer(j,gen){
    await checkPause(j);
    if(!j.file.emptyDir){
     const r=await transfer(j.file,dest,n=>signal(j,n),j.mode,j);
-    if(r.skipped)j.state='已跳过';else{j.verified=true;j.name=r.name;}
+    if(r.skipped)j.state=uiText('已跳过');else{j.verified=true;j.name=r.name;}
    }
   }else await fetchVerified(j);
-  if(j.state!=='已跳过')j.state='完成';
- }catch(e){j.state=j.cancelled?'已取消':'失败';j.failed=j.cancelled?'':e.message;}
+  if(j.state!==uiText('已跳过'))j.state=uiText('完成');
+ }catch(e){j.state=j.cancelled?uiText('已取消'):uiText('失败');j.failed=j.cancelled?'':e.message;}
  finally{
   running.delete(j);activeTask=running.values().next().value||null;busy=running.size>0;
  }
  if(gen!==generation)return;
- if(j.state==='完成')try{recordTransfer(j);}catch{}
+ if(j.state===uiText('完成'))try{recordTransfer(j);}catch{}
  if(j.file)folderSizes.clear();
  pump();
  if(!busy){
-  $('pause').hidden=true;$('cancel').textContent='收起';$('meter').value=j.state==='完成'?100:0;
-  const ok=tasks.filter(t=>t.state==='完成').length,failed=tasks.filter(t=>t.state==='失败').length;
-  $('progress').textContent='完成 '+ok+' 项'+(failed?' · 失败 '+failed+' 项':'')+'  ·  '+j.name+' · '+j.state+(j.verified?' · SHA-256 一致':'')+(j.failed?' · '+j.failed:'');
+  $('pause').hidden=true;$('cancel').textContent=uiText('收起');$('meter').value=j.state===uiText('完成')?100:0;
+  const ok=tasks.filter(t=>t.state===uiText('完成')).length,failed=tasks.filter(t=>t.state===uiText('失败')).length;
+  $('progress').textContent=uiText('完成 ')+uiText.count(ok,' 项')+(failed?uiText(' · 失败 ')+uiText.count(failed,' 项'):'')+'  ·  '+j.name+' · '+j.state+(j.verified?uiText(' · SHA-256 一致'):'')+(j.failed?' · '+j.failed:'');
   if(tasks.every(terminal)){
    chime();
    if(localStorage.notice==='yes'&&window.Notification?.permission==='granted'){
-    try{new Notification('近传 · 传输已结束',{body:'完成 '+ok+' 项，失败 '+failed+' 项',icon:'/nearbox.svg'});}catch{}
+    try{new Notification(uiText('简传 · 传输已结束'),{body:uiText('完成 ')+uiText.count(ok,' 项，失败 ')+uiText.count(failed,' 项'),icon:'/celadon.png'});}catch{}
    }
   }
   if(tasks.some(t=>t.file)){

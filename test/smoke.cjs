@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core');
 const {spawn}=require('child_process');
 const assets=path.resolve(__dirname,'../app/src/main/assets');
 const disk=process.argv.includes('--disk');
-const proc=spawn('java',['-cp','.'+path.delimiter+'../NearBox/libs/*','lan.nearbox.Fixture',assets,...(disk?['disk']:[])],{windowsHide:true,stdio:['pipe','pipe','inherit']});
+const proc=spawn('java',['-cp','.'+path.delimiter+path.resolve(__dirname,'../libs/*'),'lan.nearbox.Fixture',assets,...(disk?['disk']:[])],{windowsHide:true,stdio:['pipe','pipe','inherit']});
 let browser;
 (async()=>{
  const info=(await require('events').once(proc.stdout,'data'))[0].toString().trim();
@@ -27,7 +27,7 @@ let browser;
  assert.equal(fs.existsSync(path.join(root,'incomplete')),false);
  console.log('Large upload and interrupted upload cleanup passed');
  browser=await chromium.launch({executablePath:process.env.CHROME,headless:true,args:['--host-resolver-rules=MAP jc.local 127.0.0.1','--no-proxy-server']});
- const page=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});
+ const page=await browser.newPage({locale:'zh-CN',viewport:{width:1280,height:800},acceptDownloads:true});
  page.setDefaultTimeout(5500);
  page.on('pageerror',e=>console.log('page error',e.message));
  page.on('console',e=>{if(e.type()==='error')console.log(e.text());});
@@ -75,3 +75,4 @@ let browser;
  for(let i=0;i<5;i++)assert.equal((await post('/pair',{'X-Code':'bad'})).status,i===4?429:403);
  console.log('Logout and rate limit passed');
 })().catch(async e=>{console.error(e);process.exitCode=1;if(browser)await browser.contexts()[0]?.pages()[0]?.screenshot({path:'error.png'});}).finally(async()=>{if(browser)await browser.close();proc.stdin.end('q');});
+

@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),{spawn}=require('child_process');
 const {chromium}=require('playwright-core');
-const proc=spawn('java',['-cp','.'+path.delimiter+'../NearBox/libs/*','lan.nearbox.Fixture',path.resolve(__dirname,'../app/src/main/assets'),'disk'],{windowsHide:true,stdio:['pipe','pipe','inherit']});
+const proc=spawn('java',['-cp','.'+path.delimiter+path.resolve(__dirname,'../libs/*'),'lan.nearbox.Fixture',path.resolve(__dirname,'../app/src/main/assets'),'disk'],{windowsHide:true,stdio:['pipe','pipe','inherit']});
 let browser,page,accept=true;
 (async()=>{
  const info=(await require('events').once(proc.stdout,'data'))[0].toString().trim();
@@ -12,7 +12,7 @@ let browser,page,accept=true;
  for(const name of ['A','B','C','D'])fs.writeFileSync(path.join(root,name+'.txt'),name);
  browser=await chromium.launch({executablePath:process.env.CHROME,headless:true});
  async function login(){
-  page=await browser.newPage({viewport:{width:1390,height:910}});
+  page=await browser.newPage({locale:'zh-CN',viewport:{width:1390,height:910}});
   page.setDefaultTimeout(15000);page.on('response',r=>{if(r.status()>=400)console.log(r.url(),r.status())});page.on('pageerror',e=>console.error(e));
   page.on('dialog',d=>accept?d.accept(d.type()==='prompt'?'我的资料':undefined):d.dismiss());
   await page.goto(url);await page.fill('#code',pin);await page.click('#connect');await page.waitForSelector('#rows .row');
@@ -60,4 +60,5 @@ let browser,page,accept=true;
  assert.equal(fs.readFileSync(path.join(root,'Documents','已移动','keep.txt'),'utf8'),'keep');
  console.log('Cancel, confirmation flag, recursive folder purge, file purge, batch, restore, empty and unaffected files passed');
 })().catch(async e=>{console.error(e);process.exitCode=1;if(page&&!page.isClosed())await page.screenshot({path:'v21error.png'});}).finally(async()=>{if(browser)await browser.close();proc.stdin.end('q');});
+
 

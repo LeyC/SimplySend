@@ -35,7 +35,7 @@ public class Fixture implements ShareServer.Storage {
     public OutputStream append(Entry e)throws IOException{return Files.newOutputStream(Paths.get(e.id),StandardOpenOption.APPEND);}
     public static void main(String[] args)throws Exception{
         Map<String,byte[]> assets=new HashMap<>();
-        for(String f:new String[]{"index.html","app.js","style.css","tools.js","tools.css","plus.js","plus.css","hash.js","manifest.webmanifest","nearbox.svg","hub.js","hub.css","queue.js"})
+        for(String f:new String[]{"index.html","app.js","style.css","tools.js","tools.css","plus.js","plus.css","hash.js","manifest.webmanifest","manifest-en.webmanifest","celadon.png","language.js","language.css","hub.js","hub.css","queue.js"})
             assets.put(f.equals("index.html")?"/":"/"+f,Files.readAllBytes(Paths.get(args[0],f)));
         Fixture store=new Fixture();
         ShareServer.Storage backend=store;

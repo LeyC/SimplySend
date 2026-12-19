@@ -9,10 +9,11 @@ function address(raw){
  if(!raw?.trim())return '';
  const u=new URL((raw.includes('://')?'':'http://')+raw.trim());
  if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.search||u.hash||u.pathname!=='/'||
- !/^([a-z0-9][a-z0-9-]*\.local|localhost|(?:192\.168|172\.(?:1[6-9]|2[0-9]|3[01])|10\.\d+|127\.0)\.\d+\.\d+)$/.test(u.hostname))throw Error('请填写 .local 或局域网 IPv4 地址和端口');
+ !/^([a-z0-9][a-z0-9-]*\.local|localhost|(?:192\.168|172\.(?:1[6-9]|2[0-9]|3[01])|10\.\d+|127\.0)\.\d+\.\d+)$/.test(u.hostname))throw Error(uiText('请填写 .local 或局域网 IPv4 地址和端口'));
  return u.origin;
 }
 const seedDevices=()=>[{label:'小米手机',url:'http://jc.local:8787',kind:'手机'},{label:'联想 Yoga Pad Pro',url:'http://pad.local:8888',kind:'平板'}];
+function deviceLabel(d){return !d.custom&&!d.id?uiText(d.label):d.label;}
 function getDevices(){
  let a=jsonRead('nbDevices',seedDevices());
  if(!Array.isArray(a))a=[];
@@ -28,27 +29,27 @@ function rememberDevice(){
  Object.assign(d,{id:info.publicId,url:main,backup:main===ip?'':ip});
  saveDevices(list);
  $('deviceTitle').textContent=d.label;
- document.querySelector('.connected').textContent=(info.readonly?'只读 · ':'')+d.label;
+ document.querySelector('.connected').textContent=(info.readonly?uiText('只读 · '):'')+d.label;
  document.body.classList.toggle('readonly',!!info.readonly);
 }
 function editDevice(i=-1){
  const list=getDevices(),v=list[i]||{};
- const name=inputField(v.label,'设备名称'),primary=inputField(v.url,'例如 pad.local:8888'),ip=inputField(v.backup,'例如 192.168.31.191:8888');
- const type=el('select');for(const text of ['手机','平板','其他'])type.add(new Option(text,text));
+ const name=inputField(deviceLabel(v),uiText('设备名称')),primary=inputField(v.url,uiText('例如 pad.local:8888')),ip=inputField(v.backup,uiText('例如 192.168.31.191:8888'));
+ const type=el('select');for(const text of ['手机','平板','其他'])type.add(new Option(uiText(text),text));
  type.value=v.kind||'手机';
  const fields=el('div','deviceFields');
- for(const [title,input]of [['显示名称',name],['设备图标',type],['主网址',primary],['备用网址（选填）',ip]])fields.append(el('b','',title),input);
+ for(const [title,input]of [[uiText('显示名称'),name],[uiText('设备图标'),type],[uiText('主网址'),primary],[uiText('备用网址（选填）'),ip]])fields.append(el('b','',title),input);
  const actions=el('div','controls');
- actions.append(button('保存设备',()=>{
+ actions.append(button(uiText('保存设备'),()=>{
    const label=name.value.trim().slice(0,40),url=address(primary.value),backup=address(ip.value);
-   if(!url||!label)throw Error('请填写设备名称和主网址');
-   if(list.some((x,n)=>n!==i&&x.url===url))throw Error('主网址与其他设备重复，请先修改局域网名称');
+   if(!url||!label)throw Error(uiText('请填写设备名称和主网址'));
+   if(list.some((x,n)=>n!==i&&x.url===url))throw Error(uiText('主网址与其他设备重复，请先修改局域网名称'));
    const d={label,url,backup,kind:type.value,id:url===v.url?v.id:undefined,custom:true};
    if(i<0)list.push(d);else list[i]=d;
    saveDevices(list);deviceCenter();
- },'primary'),button('返回',deviceCenter));
- if(i>=0)actions.append(button('移除入口',()=>{if(confirm('仅移除此入口？')){list.splice(i,1);saveDevices(list);deviceCenter();}},'danger'));
- panel(i<0?'添加设备':'编辑设备',fields,actions);
+ },'primary'),button(uiText('返回'),deviceCenter));
+ if(i>=0)actions.append(button(uiText('移除入口'),()=>{if(confirm(uiText('仅移除此入口？'))){list.splice(i,1);saveDevices(list);deviceCenter();}},'danger'));
+ panel(i<0?uiText('添加设备'):uiText('编辑设备'),fields,actions);
 }
 async function probeDevice(url){
  if(!url)return null;
@@ -58,44 +59,44 @@ async function probeDevice(url){
   if(!res.ok)return {error:'HTTP '+res.status};
   const data=await res.json();
   if(data.nearbox===3&&data.id)return {id:data.id};
-  return {error:'未识别'};
- }catch(e){return {error:location.protocol==='https:'&&url.startsWith('http:')?'浏览器可能限制 HTTP':e.name==='AbortError'?'连接超时':'无法验证'};}
+  return {error:uiText('未识别')};
+ }catch(e){return {error:location.protocol==='https:'&&url.startsWith('http:')?uiText('浏览器可能限制 HTTP'):e.name==='AbortError'?uiText('连接超时'):uiText('无法验证')};}
  finally{clearTimeout(timeout);}
 }
 function deviceCenter(){
  const list=getDevices(),cards=el('div','deviceCards'),bar=el('div','controls');
- bar.append(button('＋ 添加设备',()=>editDevice(),'primary'),button('重新诊断',deviceCenter));
- if(info)bar.append(button('本机连接详情',()=>{
-   panel('连接诊断',el('p','','设备 · '+info.device),el('p','','主网址 · '+(info.alias||'未注册，使用备用地址')),el('p','','数字地址 · '+info.host),el('p','','权限 · '+(info.readonly?'只读':'读写')+'   /   '+(secure?'HTTPS':'HTTP')),button('返回设备列表',deviceCenter));
+ bar.append(button(uiText('＋ 添加设备'),()=>editDevice(),'primary'),button(uiText('重新诊断'),deviceCenter));
+ if(info)bar.append(button(uiText('本机连接详情'),()=>{
+   panel(uiText('连接诊断'),el('p','',uiText('设备 · ')+info.device),el('p','',uiText('主网址 · ')+(info.alias||uiText('未注册，使用备用地址'))),el('p','',uiText('数字地址 · ')+info.host),el('p','',uiText('权限 · ')+(info.readonly?uiText('只读'):uiText('读写'))+'   /   '+(secure?'HTTPS':'HTTP')),button(uiText('返回设备列表'),deviceCenter));
  }));
- panel('我的设备',bar,cards,el('small','','仅检查列表中的近传地址。主网址异常时请核对备用地址、Wi-Fi 和代理例外。浏览器拦截、证书未确认或旧版设备也可能导致无法验证。入口保存在当前浏览器的本网址下。'));
- if(!list.length)cards.append(el('p','','添加第一台设备后即可测试连接。'));
+ panel(uiText('我的设备'),bar,cards,el('small','',uiText('仅检查列表中的简传地址。主网址异常时请核对备用地址、Wi-Fi 和代理例外。浏览器拦截、证书未确认或旧版设备也可能导致无法验证。入口保存在当前浏览器的本网址下。')));
+ if(!list.length)cards.append(el('p','',uiText('添加第一台设备后即可测试连接。')));
  for(const [i,d] of list.entries()){
   const row=el('div','deviceCard'),symbol=el('div','deviceSymbol '+(d.kind==='平板'?'tablet':''));symbol.append(el('i'));
-  const title=el('div','deviceCopy'),status=el('span','statePill','检测中'),primary=el('small','',d.url),backup=el('small','',d.backup||''),hint=el('small','note');
-  const h=el('div','inline');h.append(el('strong','',d.label),status);title.append(h,primary,backup,hint);
+  const title=el('div','deviceCopy'),status=el('span','statePill',uiText('检测中')),primary=el('small','',d.url),backup=el('small','',d.backup||''),hint=el('small','note');
+  const h=el('div','inline');h.append(el('strong','',deviceLabel(d)),status);title.append(h,primary,backup,hint);
   const action=el('div','controls');
   const open=(link)=>{const a=el('a');a.href=address(link)+'/';a.rel='noopener noreferrer';a.target='_blank';a.click();};
-  const go=button('打开',()=>open(d.url)),secondary=button('用备用地址打开',()=>open(d.backup));
-  action.append(go);if(d.backup)action.append(secondary);action.append(button('编辑',()=>editDevice(i),'plain'));
+  const go=button(uiText('打开'),()=>open(d.url)),secondary=button(uiText('用备用地址打开'),()=>open(d.backup));
+  action.append(go);if(d.backup)action.append(secondary);action.append(button(uiText('编辑'),()=>editDevice(i),'plain'));
   row.append(symbol,title,action);cards.append(row);
   const test=async()=>{
    const [a,b]=await Promise.all([probeDevice(d.url),probeDevice(d.backup)]);
    const wrong=!!(a?.id&&b?.id&&a.id!==b.id),different=r=>!!(r?.id&&d.id&&r.id!==d.id);
-   const label=r=>!r?'':r.error|| (different(r)?'设备已变化':'可访问');
+   const label=r=>!r?'':r.error|| (different(r)?uiText('设备已变化'):uiText('可访问'));
    primary.textContent=d.url+'   ·   '+label(a);
    if(b)backup.textContent=d.backup+'   ·   '+label(b);
    const current=info&&d.id===info.publicId;
    if(wrong||different(a)||different(b)){
-    status.textContent='地址冲突';hint.textContent='地址指向了不同设备，请核对平板和手机名称。';
+    status.textContent=uiText('地址冲突');hint.textContent=uiText('地址指向了不同设备，请核对平板和手机名称。');
     go.disabled=different(a)||wrong&&!d.id;secondary.disabled=different(b)||wrong&&!d.id;
    }else if(a?.id||b?.id){
-    status.textContent=current?'当前设备':a?.id?'在线':'备用可用';
+    status.textContent=current?uiText('当前设备'):a?.id?uiText('在线'):uiText('备用可用');
     status.classList.add('live');
-    if(!a?.id)hint.textContent='主网址不可达，请用备用地址，检查名称是否重复。';
+    if(!a?.id)hint.textContent=uiText('主网址不可达，请用备用地址，检查名称是否重复。');
     if(!d.id&&!d.backup&&a?.id&&cards.isConnected){d.id=a.id;saveDevices(list);}
-   }else{status.textContent='未连通';hint.textContent='请检查共享状态和端口。';}
-   if(current&&a?.id===info.publicId){go.textContent='已连接';go.disabled=true;}
+   }else{status.textContent=uiText('未连通');hint.textContent=uiText('请检查共享状态和端口。');}
+   if(current&&a?.id===info.publicId){go.textContent=uiText('已连接');go.disabled=true;}
   };
   test().catch(fail);
  }
@@ -112,10 +113,10 @@ function drawTabs(){
  const root=$('tabs');root.replaceChildren();
  for(const [index,t] of tabs.entries()){
   const row=el('div','tab'+(index===tabIndex?' current':''));
-  const b=button(t.names.at(-1)||'根目录',()=>switchTab(index),'plain');
-  b.title=t.names.join(' / ')||'根目录';
+  const b=button(t.names.at(-1)||uiText('根目录'),()=>switchTab(index),'plain');
+  b.title=t.names.join(' / ')||uiText('根目录');
   row.append(b);
-  if(tabs.length>1){const x=button('×',()=>closeTab(index),'plain');x.title='关闭标签';row.append(x);}
+  if(tabs.length>1){const x=button('×',()=>closeTab(index),'plain');x.title=uiText('关闭标签');row.append(x);}
   row.onauxclick=e=>{if(e.button===1)closeTab(index);};
   row.draggable=true;
   row.ondragstart=e=>{e.stopPropagation();e.dataTransfer.setData('application/x-nb-tab',String(index));};
@@ -127,9 +128,9 @@ function drawTabs(){
   };
   root.append(row);
  }
- const add=button('＋',()=>newTab([]),'plain');add.title='新建标签 · Alt+T';
- const tree=button('目录树',treePanel,'plain');tree.title='浏览目录树';
- const more=button('•••',viewMenu,'plain');more.title='列表与显示设置';
+ const add=button('＋',()=>newTab([]),'plain');add.title=uiText('新建标签 · Alt+T');
+ const tree=button(uiText('目录树'),treePanel,'plain');tree.title=uiText('浏览目录树');
+ const more=button('•••',viewMenu,'plain');more.title=uiText('列表与显示设置');
  const end=el('div','tabEnd');end.append(add,tree,more);root.append(end);
  if(localStorage.rememberDir==='off')localStorage.removeItem(tabKey());
  if(!restoring&&tabs.length&&localStorage.rememberDir!=='off')localStorage[tabKey()]=JSON.stringify({index:tabIndex,paths:tabs.map(t=>t.names)});
@@ -160,14 +161,14 @@ async function switchTab(index,save=true){
  if(!tabs[index])return;
  if(save)rememberTab();
  const tab=tabs[index];let p;
- try{p=await locate(tab.names);}catch{toast('标签目录不可用，已回到根目录');p=[path[0]];}
+ try{p=await locate(tab.names);}catch{toast(uiText('标签目录不可用，已回到根目录'));p=[path[0]];}
  tabIndex=index;trail=tab.trail||[];cursor=tab.cursor??-1;
  await openPath(p,{native:true});
  $('search').value=tab.query||'';draw();
  requestAnimationFrame(()=>{scrollBox().scrollTop=tab.y||0;});
 }
 function newTab(names){
- if(tabs.length>=24)throw Error('每个窗口最多 24 个标签');
+ if(tabs.length>=24)throw Error(uiText('每个窗口最多 24 个标签'));
  tabs.push({names});return switchTab(tabs.length-1);
 }
 async function closeTab(i=tabIndex){
@@ -190,72 +191,72 @@ async function treePanel(){
     node.append(toggle,icon('folder'),button(f.name,()=>{$('panel').close();openPath(next);},'plain'),button('＋',()=>{$('panel').close();newTab(next.slice(1).map(x=>x.name));},'plain'));
     parent.append(node,kids);
   }
-  if(!parent.childElementCount)parent.append(el('small','','没有子目录'));
+  if(!parent.childElementCount)parent.append(el('small','',uiText('没有子目录')));
  }
- panel('目录树',el('p','','点箭头展开，点名称进入，点 ＋ 在新标签打开。'),tree);
+ panel(uiText('目录树'),el('p','',uiText('点箭头展开，点名称进入，点 ＋ 在新标签打开。')),tree);
  await expand(tree,[path[0]]);
 }
 function archiveFile(f){return f&&!f.dir&&/\.(zip|7z)$/i.test(f.name);}
 function listExtras(list){
- if(list.length===1&&archiveFile(list[0]))$('actions').append(button('查看压缩包',()=>archiveDialog(list,'list')));
- if(!view&&writable)$('actions').append(button('压缩为 ZIP',()=>archiveDialog(list,'create')));
+ if(list.length===1&&archiveFile(list[0]))$('actions').append(button(uiText('查看压缩包'),()=>archiveDialog(list,'list')));
+ if(!view&&writable)$('actions').append(button(uiText('压缩为 ZIP'),()=>archiveDialog(list,'create')));
 }
 function archiveDialog(files,mode){
- const base=files.length===1?files[0].name.replace(/\.(zip|7z)$/i,''):'归档';
+ const base=files.length===1?files[0].name.replace(/\.(zip|7z)$/i,''):uiText('归档');
  const folder=files[0].parents?.at(-1)||current(),make=mode==='create';
- const name=inputField(base+(make?'.zip':'')),password=inputField('','未加密时留空');
+ const name=inputField(base+(make?'.zip':'')),password=inputField('',uiText('未加密时留空'));
  password.type='password';password.autocomplete='new-password';password.maxLength=128;
- const form=el('div','deviceFields');form.append(el('b','',make?'ZIP 文件名':'解压目录名'),name,el('b','','密码'),password);
+ const form=el('div','deviceFields');form.append(el('b','',make?uiText('ZIP 文件名'):uiText('解压目录名')),name,el('b','',uiText('密码')),password);
  const entries=el('div','entries'),actions=el('div','controls'),status=el('p','');
- const note=el('small','',make?'将在当前设备创建 ZIP，输入密码会启用 AES 加密。':'打开清单后可勾选文件，未勾选时解压全部。始终新建目录，重名时停止。');
- if(!secure)note.textContent+=' 当前使用 HTTP，压缩包密码会以明文传输。';
+ const note=el('small','',make?uiText('将在当前设备创建 ZIP，输入密码会启用 AES 加密。'):uiText('打开清单后可勾选文件，未勾选时解压全部。始终新建目录，重名时停止。'));
+ if(!secure)note.textContent+=uiText(' 当前使用 HTTP，压缩包密码会以明文传输。');
  const picked=new Set();
  const run=async op=>{
-  if(working||busy)throw Error('请等待当前任务结束');
+  if(working||busy)throw Error(uiText('请等待当前任务结束'));
   const target=name.value.trim(),pass=password.value;
-  if(!target&&op!=='list')throw Error('请输入名称');
-  const stop=button('停止任务',()=>api('/archiveStatus',{'X-Action':'cancel'}));
-  working=true;paint();actions.hidden=true;status.textContent='正在处理…';status.after(stop);
+  if(!target&&op!=='list')throw Error(uiText('请输入名称'));
+  const stop=button(uiText('停止任务'),()=>api('/archiveStatus',{'X-Action':'cancel'}));
+  working=true;paint();actions.hidden=true;status.textContent=uiText('正在处理…');status.after(stop);
   const timer=setInterval(async()=>{
-   try{const r=await api('/archiveStatus');if(r.step)status.textContent=r.step+' · '+r.count+' 项 · '+size(r.bytes);}catch{}
+   try{const r=await api('/archiveStatus');if(r.step)status.textContent=r.step+' · '+uiText.count(r.count,' 项 · ')+size(r.bytes);}catch{}
   },500);
   try{
    const result=await api('/archives',{...idOf(folder),'X-Op':op,'X-Name':encodeURIComponent(target),'X-Password':encodeURIComponent(pass)},files.map(x=>x.id).join(',')+'\n'+[...picked].join(','));
    if(op==='list'){
     picked.clear();entries.replaceChildren();
-    status.textContent='共 '+result.count+' 项'+(result.count>2000?' · 仅预览前 2000 项':'');
+    status.textContent=uiText('共 ')+uiText.count(result.count,' 项')+(result.count>2000?uiText(' · 仅预览前 2000 项'):'');
     for(const [file,bytes,dir,i] of result.items){
      const row=el('label','inline'),cb=el('input');cb.type='checkbox';cb.disabled=dir;
-     cb.onchange=()=>{if(cb.checked)picked.add(i);else picked.delete(i);unpack.textContent=picked.size?'解压所选 · '+picked.size:'全部解压';};
-     row.append(cb,el('span','',file),el('small','',dir?'目录':size(bytes)));entries.append(row);
+     cb.onchange=()=>{if(cb.checked)picked.add(i);else picked.delete(i);unpack.textContent=picked.size?uiText('解压所选 · ')+picked.size:uiText('全部解压');};
+     row.append(cb,el('span','',file),el('small','',dir?uiText('目录'):size(bytes)));entries.append(row);
     }
    }else{
-    password.value='';if(status.isConnected)$('panel').close();await refreshAfterEdit();toast('已保存到 '+result.name);
+    password.value='';if(status.isConnected)$('panel').close();await refreshAfterEdit();toast(uiText('已保存到 ')+result.name);
    }
   }catch(e){status.textContent=e.message;fail(e);}
   finally{clearInterval(timer);stop.remove();actions.hidden=false;working=false;paint();}
  };
- const unpack=button('全部解压',()=>run('extract'),'primary');
- if(make)actions.append(button('创建压缩包',()=>run('create'),'primary'));
+ const unpack=button(uiText('全部解压'),()=>run('extract'),'primary');
+ if(make)actions.append(button(uiText('创建压缩包'),()=>run('create'),'primary'));
  else{
-  actions.append(button('读取清单',()=>run('list')));
+  actions.append(button(uiText('读取清单'),()=>run('list')));
   if(!info?.readonly)actions.append(unpack);
  }
- panel(make?'压缩 '+files.length+' 个项目':files[0].name,form,note,actions,status,entries);
+ panel(make?uiText('压缩 ')+uiText.count(files.length,' 个项目'):files[0].name,form,note,actions,status,entries);
  if(!make)run('list').catch(fail);
 }
 function beginUndo(op){undoBatch=[];undoBatch.op=op;}
 async function undoLast(){
- if(!undoBatch.length)throw Error('当前窗口暂无可撤销操作');
- if(working||busy)throw Error('请等待操作完成');
- if(!confirm('撤销最近的 '+undoBatch.length+' 项操作？复制的副本和新建的空目录会移入回收站。'))return;
+ if(!undoBatch.length)throw Error(uiText('当前窗口暂无可撤销操作'));
+ if(working||busy)throw Error(uiText('请等待操作完成'));
+ if(!confirm(uiText('撤销最近的 ')+uiText.count(undoBatch.length,' 项操作？复制的副本和新建的空目录会移入回收站。')))return;
  working=true;
  try{
   while(undoBatch.length){
    const item=undoBatch.at(-1);await api('/undo',{'X-Undo':item.token});undoBatch.pop();
    if(item.after)await relocateLinks(item.after,item.before);
   }
-  toast('已撤销');
+  toast(uiText('已撤销'));
  }finally{working=false;await refreshAfterEdit();if(isDual())await otherPane()?.refreshAfterEdit?.();}
 }
 
@@ -268,30 +269,30 @@ async function navigateRecord(names,dir){
  if(!Array.isArray(names))return;
  const p=await locate(dir?names:names.slice(0,-1));
  const target=dir?null:(await api('/list',idOf(p.at(-1)))).items.find(x=>x.name===names.at(-1));
- if(!dir&&!target)throw Error('文件已移走或不再可见');
+ if(!dir&&!target)throw Error(uiText('文件已移走或不再可见'));
  $('panel').close();$('search').value='';await openPath(p,{select:target?.id});
 }
 function library(k='recent'){
  const switches=el('div','controls'),rows=el('div','entries');
  const values=recent(k);
- for(const [id,text]of [['recent','最近目录'],['favorites','收藏文件'],['transfers','最近传输']])switches.append(button(text,()=>library(id),id===k?'primary':''));
- if(!values.length)rows.append(el('p','','暂无记录'));
+ for(const [id,text]of [['recent',uiText('最近目录')],['favorites',uiText('收藏文件')],['transfers',uiText('最近传输')]])switches.append(button(text,()=>library(id),id===k?'primary':''));
+ if(!values.length)rows.append(el('p','',uiText('暂无记录')));
  values.forEach((r,i)=>{
   const link=k==='transfers'?r.location:r,box=el('div','inline');
-  const label=k==='transfers'?(r.up?'↑ 上传  ':'↓ 下载  ')+r.name:link.at(-1);
+  const label=k==='transfers'?(r.up?uiText('↑ 上传  '):uiText('↓ 下载  '))+r.name:link.at(-1);
   const open=button(label,()=>navigateRecord(link,k==='recent'||r.dir),'plain');open.disabled=!link;
   const title=el('div');title.append(open,el('small','',(k==='transfers'?fmt(r.time)+'    ':'')+(link?.join(' / ')||'')));
-  box.append(title,button('移除',()=>{values.splice(i,1);localStorage[area(k)]=JSON.stringify(values);library(k);},'plain'));rows.append(box);
+  box.append(title,button(uiText('移除'),()=>{values.splice(i,1);localStorage[area(k)]=JSON.stringify(values);library(k);},'plain'));rows.append(box);
  });
- panel('最近与收藏',switches,rows,button('清空当前列表',()=>{if(confirm('清空当前列表？原文件保留。')){localStorage.removeItem(area(k));library(k);}}));
+ panel(uiText('最近与收藏'),switches,rows,button(uiText('清空当前列表'),()=>{if(confirm(uiText('清空当前列表？原文件保留。'))){localStorage.removeItem(area(k));library(k);}}));
 }
 function appearance(f){
- const colors=['默认','橙黄','蓝色','青绿','莓红','紫色'];
+ const colors=[uiText('默认'),uiText('橙黄'),uiText('蓝色'),uiText('青绿'),uiText('莓红'),uiText('紫色')];
  const line=el('div','controls'),name=area('color:'+JSON.stringify(metaPath(f)));
  for(const [i,c]of colors.entries())line.append(button(c,()=>{localStorage[name]=String(i);$('panel').close();draw();}));
  const icons=el('div','controls');
- for(const [i,c]of ['文件夹','相册','收藏','文档','视频'].entries())icons.append(button(c,()=>{localStorage[name+':icon']=String(i);$('panel').close();draw();}));
- panel('文件夹外观 · '+f.name,el('b','','颜色'),line,el('b','','图标'),icons);
+ for(const [i,c]of [uiText('文件夹'),uiText('相册'),uiText('收藏'),uiText('文档'),uiText('视频')].entries())icons.append(button(c,()=>{localStorage[name+':icon']=String(i);$('panel').close();draw();}));
+ panel(uiText('文件夹外观 · ')+f.name,el('b','',uiText('颜色')),line,el('b','',uiText('图标')),icons);
 }
 function decorate(f,name){
  const areaName=area('color:'+JSON.stringify(metaPath(f)));
@@ -305,19 +306,19 @@ function decorate(f,name){
 }
 async function copyLocation(f){
  const text=navLabel([...(f.parents||path),f]).replaceAll(' / ','/');
- try{await navigator.clipboard.writeText(text);toast('已复制路径');}
- catch{const a=el('textarea');a.value=text;panel('复制共享路径',a,el('small','','按 Ctrl+C 复制'));a.focus();a.select();}
+ try{await navigator.clipboard.writeText(text);toast(uiText('已复制路径'));}
+ catch{const a=el('textarea');a.value=text;panel(uiText('复制共享路径'),a,el('small','',uiText('按 Ctrl+C 复制')));a.focus();a.select();}
 }
 function fileMenu(m,f){
- if(f.dir)m.append(button('在新标签打开',()=>newTab(metaPath(f))),button('文件夹颜色与图标',()=>appearance(f)));
+ if(f.dir)m.append(button(uiText('在新标签打开'),()=>newTab(metaPath(f))),button(uiText('文件夹颜色与图标'),()=>appearance(f)));
  else{
   const names=metaPath(f),index=recent('favorites').findIndex(x=>same(x,names));
-  m.append(button(index<0?'收藏文件':'取消收藏',()=>{
+  m.append(button(index<0?uiText('收藏文件'):uiText('取消收藏'),()=>{
    if(index<0)prependRecent('favorites',names,300);else{const a=recent('favorites');a.splice(index,1);localStorage[area('favorites')]=JSON.stringify(a);}
-   toast(index<0?'已收藏':'已取消收藏');
+   toast(index<0?uiText('已收藏'):uiText('已取消收藏'));
   }));
  }
- m.append(button('复制路径',()=>copyLocation(f)));
+ m.append(button(uiText('复制路径'),()=>copyLocation(f)));
 }
 function optionBox(k,label,def=false){
  const row=el('label','inline'),cb=el('input');cb.type='checkbox';cb.checked=def?localStorage[k]!=='no':localStorage[k]==='yes';
@@ -325,9 +326,9 @@ function optionBox(k,label,def=false){
  row.append(cb,document.createTextNode(label));return row;
 }
 function viewMenu(){
- panel('列表与显示',optionBox('hidden','显示隐藏文件（以点开头）'),optionBox('sizes','显示大小列',true),optionBox('dates','显示修改时间列',true),
- el('small','','浏览器可能保留 Ctrl+T、Ctrl+W 和 Ctrl+Tab。可用 Alt+T 新建标签，Alt+W 关闭，Alt+] 切换。'),
- button('撤销上一次操作 · Ctrl+Z',async()=>{$('panel').close();await undoLast();}),button('最近与收藏',()=>library()),button('偏好与连接',preferences));
+ panel(uiText('列表与显示'),optionBox('hidden',uiText('显示隐藏文件（以点开头）')),optionBox('sizes',uiText('显示大小列'),true),optionBox('dates',uiText('显示修改时间列'),true),
+ el('small','',uiText('浏览器可能保留 Ctrl+T、Ctrl+W 和 Ctrl+Tab。可用 Alt+T 新建标签，Alt+W 关闭，Alt+] 切换。')),
+ button(uiText('撤销上一次操作 · Ctrl+Z'),async()=>{$('panel').close();await undoLast();}),button(uiText('最近与收藏'),()=>library()),button(uiText('偏好与连接'),preferences));
 }
 function applyOptions(){
  for(const k of ['sizes','dates'])document.body.classList.toggle('no'+k,localStorage[k]==='no');
@@ -341,17 +342,17 @@ function applyOptions(){
 const prefKeys=['theme','accent','beep','parallel','grid','colsize','coltime','thumb','sizes','dates','hidden','rememberDir','dual','saveZip'];
 function customPrefs(){
  const group=el('div','controls'),c=el('select');
- for(const [key,value]of [['#285be8','海蓝'],['#007e6b','松绿'],['#7145cf','紫罗兰'],['#b34649','赤陶']])c.add(new Option(value,key));
+ for(const [key,value]of [['#285be8',uiText('海蓝')],['#007e6b',uiText('松绿')],['#7145cf',uiText('紫罗兰')],['#b34649',uiText('赤陶')]])c.add(new Option(value,key));
  c.value=localStorage.accent||'#285be8';c.onchange=()=>{localStorage.accent=c.value;applyOptions();};
- const notices=button(localStorage.notice==='yes'?'关闭桌面通知':'开启桌面通知',async()=>{
+ const notices=button(localStorage.notice==='yes'?uiText('关闭桌面通知'):uiText('开启桌面通知'),async()=>{
   if(localStorage.notice==='yes'){localStorage.notice='no';preferences();return;}
-  if(!window.Notification||!isSecureContext)throw Error('当前网址不支持桌面通知，请使用可信 HTTPS 地址');
-  if(await Notification.requestPermission()==='granted'){localStorage.notice='yes';preferences();}else toast('未授权桌面通知');
+  if(!window.Notification||!isSecureContext)throw Error(uiText('当前网址不支持桌面通知，请使用可信 HTTPS 地址'));
+  if(await Notification.requestPermission()==='granted'){localStorage.notice='yes';preferences();}else toast(uiText('未授权桌面通知'));
  });
- group.append(c,notices,button('导出偏好',()=>{
+ group.append(c,notices,button(uiText('导出偏好'),()=>{
   const settings=Object.fromEntries(prefKeys.map(k=>[k,localStorage.getItem(k)]));
-  saveBlob(new Blob([JSON.stringify({version:3,settings,devices:getDevices()},null,2)],{type:'application/json'}),'NearBox-browser.json');
- }),button('导入偏好',()=>{
+  saveBlob(new Blob([JSON.stringify({version:3,settings,devices:getDevices()},null,2)],{type:'application/json'}),'SimplySend-browser.json');
+ }),button(uiText('导入偏好'),()=>{
    const input=el('input');input.type='file';input.accept='.json';
    input.onchange=async()=>{
     try{
@@ -360,11 +361,11 @@ function customPrefs(){
      if(d.version!==3||!d.settings||!Array.isArray(d.devices)||d.devices.length>60)throw Error();
      const valid=d.devices.every(v=>typeof v.label==='string'&&address(v.url)&&(!v.backup||address(v.backup)));
      if(!valid)throw Error();
-     if(busy||working){toast('请先完成传输');return;}
-     if(!confirm('将替换浏览器显示偏好和设备地址，不包含配对凭据。请确认文件来自自己。'))return;
+     if(busy||working){toast(uiText('请先完成传输'));return;}
+     if(!confirm(uiText('将替换浏览器显示偏好和设备地址，不包含配对凭据。请确认文件来自自己。')))return;
      for(const k of prefKeys)if(typeof d.settings[k]==='string'&&d.settings[k].length<50)localStorage[k]=d.settings[k];
-     saveDevices(d.devices);applyOptions();toast('已导入，刷新网页后全部生效');
-    }catch{toast('无法导入这个文件');}
+     saveDevices(d.devices);applyOptions();toast(uiText('已导入，刷新网页后全部生效'));
+    }catch{toast(uiText('无法导入这个文件'));}
    };input.click();
  }));
  return group;
@@ -378,5 +379,6 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('storage',e=>{if(prefKeys.includes(e.key)){applyOptions();draw();}});
 $('devices').onclick=$('otherDevices').onclick=deviceCenter;
+window.languageBusy=()=>busy||working||saving||tasks.some(j=>!terminal(j)||j.comparing);
 applyOptions();
 boot();

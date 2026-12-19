@@ -1,0 +1,18 @@
+<resources>
+    <string name="lang_code">한국어</string>
+    <string name="lang_speed_in">수신</string>
+    <string name="lang_speed_out">송신</string>
+    <string name="lang_trashed">휴지통으로 이동</string>
+    <string name="lang_purged">영구 삭제</string>
+    <string name="lang_restored">복원</string>
+    <string name="lang_undone">실행 취소</string>
+    <string name="lang_copied">복사</string>
+    <string name="lang_renamed">이름 변경</string>
+    <string name="lang_moved">이동</string>
+    <string name="lang_received">수신</string>
+    <string name="lang_extracted">압축 해제</string>
+    <string name="lang_compressed">압축</string>
+    <string name="lang_downloaded">ZIP 다운로드</string>
+    <string name="lang_sent">송신</string>
+    <string name="lang_items">개</string>
+</resources>

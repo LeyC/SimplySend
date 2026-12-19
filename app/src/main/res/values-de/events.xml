@@ -1,0 +1,18 @@
+<resources>
+    <string name="lang_code">DE</string>
+    <string name="lang_speed_in">Empfang</string>
+    <string name="lang_speed_out">Senden</string>
+    <string name="lang_trashed">In den Papierkorb</string>
+    <string name="lang_purged">Endgültig gelöscht</string>
+    <string name="lang_restored">Wiederhergestellt</string>
+    <string name="lang_undone">Rückgängig gemacht</string>
+    <string name="lang_copied">Kopiert</string>
+    <string name="lang_renamed">Umbenannt</string>
+    <string name="lang_moved">Verschoben</string>
+    <string name="lang_received">Empfangen</string>
+    <string name="lang_extracted">Entpackt</string>
+    <string name="lang_compressed">Komprimiert</string>
+    <string name="lang_downloaded">ZIP geladen</string>
+    <string name="lang_sent">Gesendet</string>
+    <string name="lang_items">Elemente</string>
+</resources>

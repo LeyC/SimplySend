@@ -1,0 +1,18 @@
+<resources>
+    <string name="lang_code">简中</string>
+    <string name="lang_speed_in">接收</string>
+    <string name="lang_speed_out">发送</string>
+    <string name="lang_trashed">移入回收站</string>
+    <string name="lang_purged">清除</string>
+    <string name="lang_restored">还原</string>
+    <string name="lang_undone">撤销</string>
+    <string name="lang_copied">复制</string>
+    <string name="lang_renamed">重命名</string>
+    <string name="lang_moved">移动</string>
+    <string name="lang_received">接收</string>
+    <string name="lang_extracted">解压</string>
+    <string name="lang_compressed">压缩</string>
+    <string name="lang_downloaded">打包下载</string>
+    <string name="lang_sent">发送</string>
+    <string name="lang_items">项</string>
+</resources>

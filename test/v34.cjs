@@ -57,13 +57,13 @@ function watch(tab){tab.setDefaultTimeout(7000);tab.on('pageerror',e=>errors.pus
    await click('#showQuick');await p.mouse.move(0,0);
    assert.equal(await p.innerText('#showQuick'),locale==='zh'?'快捷访问':'Quick access');
    assert.equal(await p.innerText('#quickSide .group:nth-of-type(3)'),locale==='zh'?'收藏文件夹':'Favorite folders');
-   assert.equal(await p.innerText('#manageQuick'),locale==='zh'?'管理快捷访问':'Edit shortcuts');
-   await shot('files341-'+mode);
-   await click('#showTree');await p.mouse.move(0,0);await shot('tree341-'+mode);
+   assert.equal(await p.innerText('#manageQuick'),locale==='zh'?'管理收藏文件夹':'Manage favorites');
+   await shot('files350-'+mode);
+   await click('#showTree');await p.mouse.move(0,0);await shot('tree350-'+mode);
    await row('旅行手记').locator('.bytes').click();await p.waitForSelector('#panel .ring');
    assert((await p.innerText('.propertySize')).includes(total.toLocaleString('en-US')));
    assert.match(await p.innerText('.facts'),/旅行手记/);assert.equal(await p.locator('#panel .cat').count(),6);
-   await p.mouse.move(0,0);await shot('facts341-'+mode);await click('#closePanel');
+   await p.mouse.move(0,0);await shot('facts350-'+mode);await click('#closePanel');
    await row('旅行手记').locator('.name').click({button:'right'});
    const label=locale==='zh'?'属性与大小':'Properties and size';
    assert.equal(await p.locator('#menu').getByText(label,{exact:true}).count(),1);

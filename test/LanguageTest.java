@@ -24,7 +24,7 @@ public class LanguageTest {
             assertTrue(new PhoneState(h).counters(true).contains("Today"));
             assertEquals("12-11 14:06  Received  简传.txt",Lang.history(h,"12-11 14:06  接收  简传.txt"));
             assertEquals(0,Lang.mode(h));
-            AndroidTest.find(decor,"中 / EN").performClick();
+            AndroidTest.find(decor,"EN ▾").performClick();
             Dialog dialog=org.robolectric.shadows.ShadowDialog.getLatestDialog();
             View menu=dialog.getWindow().getDecorView();
             assertTrue(AndroidTest.find(menu,"Follow system").isSelected());
@@ -33,6 +33,9 @@ public class LanguageTest {
             assertFalse(dialog.isShowing());
             assertEquals(1,Lang.mode(h));
             Lang.choose(h,2);assertEquals(2,Lang.mode(h));
+            for(int i=3;i<=7;i++){
+                Lang.choose(h,i);assertEquals(i,Lang.mode(h));
+            }
             Lang.choose(h,0);assertEquals(0,Lang.mode(h));
         }
     }

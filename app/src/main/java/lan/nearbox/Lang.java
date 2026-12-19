@@ -10,17 +10,23 @@ import java.util.Locale;
 
 final class Lang {
     static final String KEY="uiLanguage";
-    private static final String[] tags={"","zh-CN","en"};
+    private static final String[] tags={"","zh-CN","en","fr","de","es","ja","ko"};
+    static String[] choices(Context c){
+        return new String[]{c.getString(R.string.msg_system_language),"简体中文","English","Français","Deutsch","Español","日本語","한국어"};
+    }
     static int mode(Context c){
         if(Build.VERSION.SDK_INT>=33){
             LocaleList list=c.getSystemService(LocaleManager.class).getApplicationLocales();
-            return list==null||list.isEmpty()?0:"zh".equals(list.get(0).getLanguage())?1:2;
+            if(list==null||list.isEmpty())return 0;
+            String language=list.get(0).getLanguage();
+            for(int i=1;i<tags.length;i++)if(Locale.forLanguageTag(tags[i]).getLanguage().equals(language))return i;
+            return 0;
         }
         int n=c.getSharedPreferences(LanService.PREFS,0).getInt(KEY,0);
-        return n==1||n==2?n:0;
+        return n>=0&&n<tags.length?n:0;
     }
     static void choose(Activity c,int n){
-        if(mode(c)==n)return;
+        if(n<0||n>=tags.length||mode(c)==n)return;
         if(Build.VERSION.SDK_INT>=33){
             c.getSystemService(LocaleManager.class).setApplicationLocales(LocaleList.forLanguageTags(tags[n]));
         }else{
@@ -41,34 +47,21 @@ final class Lang {
     }
     static String text(Context c,int id){return localized(c).getString(id);}
     static String rates(Context c,String value){
-        return "简传".equals(c.getString(R.string.app_name))?value:value.replace("接收 ","Receive ").replace("发送 ","Send ");
+        return value.replace("接收 ",c.getString(R.string.lang_speed_in)+" ").replace("发送 ",c.getString(R.string.lang_speed_out)+" ");
     }
     // Only translate the verb at the start of a log record. Leave names untouched.
-    private static final String[] verbs={
-        "移入回收站", "Moved to trash",
-        "清除", "Permanently deleted",
-        "还原", "Restored",
-        "撤销", "Undid",
-        "复制", "Copied",
-        "重命名", "Renamed",
-        "移动", "Moved",
-        "接收", "Received",
-        "解压", "Extracted",
-        "压缩", "Compressed",
-        "打包下载", "Downloaded ZIP",
-        "发送", "Sent"
-    };
+    private static final String[] verbs={"移入回收站","清除","还原","撤销","复制","重命名","移动","接收","解压","压缩","打包下载","发送"};
+    private static final int[] labels={R.string.lang_trashed,R.string.lang_purged,R.string.lang_restored,R.string.lang_undone,R.string.lang_copied,R.string.lang_renamed,R.string.lang_moved,R.string.lang_received,R.string.lang_extracted,R.string.lang_compressed,R.string.lang_downloaded,R.string.lang_sent};
     static String history(Context c,String raw){
-        if("简传".equals(c.getString(R.string.app_name)))return raw;
         String[] rows=raw.split("\n",-1);
         for(int i=0;i<rows.length;i++){
             String row=rows[i];
             if(row.length()<14)continue;
-            for(int k=0;k<verbs.length;k+=2){
+            for(int k=0;k<verbs.length;k++){
                 if(row.startsWith(verbs[k]+"  ",13)){
                     String name=row.substring(15+verbs[k].length());
-                    if(verbs[k].equals("打包下载"))name=name.replaceFirst("^(\\d+) 项$","$1 items");
-                    rows[i]=row.substring(0,13)+verbs[k+1]+"  "+name;
+                    if(verbs[k].equals("打包下载"))name=name.replaceFirst("^(\\d+) 项$","$1 "+c.getString(R.string.lang_items));
+                    rows[i]=row.substring(0,13)+c.getString(labels[k])+"  "+name;
                     break;
                 }
             }

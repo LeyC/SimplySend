@@ -59,7 +59,7 @@ public class PanelTest {
             rounded.addRoundRect(0,0,width,ph,h.dp(26),h.dp(26),android.graphics.Path.Direction.CW);c.clipPath(rounded);
             p.jumpDrawablesToCurrentState();p.draw(c);
         }
-        try(OutputStream out=new FileOutputStream("ui341-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
+        try(OutputStream out=new FileOutputStream("ui350-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
         b.recycle();
     }
     private SharedPreferences prepare(boolean night){
@@ -202,7 +202,7 @@ public class PanelTest {
                 assertTrue(page.getTranslationY()>=h.dp(50));
                 Bitmap b=Bitmap.createBitmap(w,height,Bitmap.Config.ARGB_8888);
                 scroll.draw(new Canvas(b));
-                try(OutputStream out=new FileOutputStream("ui341-"+key+"pull.png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
+                try(OutputStream out=new FileOutputStream("ui350-"+key+"pull.png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
                 b.recycle();
             }
         }
@@ -276,18 +276,30 @@ public class PanelTest {
     @Test public void previewLight()throws Exception{preview(false,false);}
     @Test public void previewDark()throws Exception{preview(true,false);}
     @Test @Config(qualifiers="en-rUS-w360dp-h740dp-normal-long-port-xhdpi") public void englishSmall()throws Exception{preview(true,true);}
+    @Test @Config(qualifiers="fr-rFR-w360dp-h740dp-normal-long-port-xhdpi") public void localefr()throws Exception{preview(true,true);}
+    @Test @Config(qualifiers="de-rDE-w360dp-h740dp-normal-long-port-xhdpi") public void localede()throws Exception{preview(true,true);}
+    @Test @Config(qualifiers="es-rES-w360dp-h740dp-normal-long-port-xhdpi") public void localees()throws Exception{preview(true,true);}
+    @Test @Config(qualifiers="ja-rJP-w360dp-h740dp-normal-long-port-xhdpi") public void localeja()throws Exception{preview(true,true);}
+    @Test @Config(qualifiers="ko-rKR-w360dp-h740dp-normal-long-port-xhdpi") public void localeko()throws Exception{preview(true,true);}
     private void preview(boolean night,boolean en)throws Exception{
         prepare(night).edit().putStringSet("nets",new HashSet<>(Arrays.asList("Home_5G","Studio"))).commit();
-        String key=en?"en-":night?"dark-":"light-";
+        String key=en?org.robolectric.RuntimeEnvironment.getApplication().getResources().getConfiguration().getLocales().get(0).getLanguage()+"-":night?"dark-":"light-";
         try(var ctl=Robolectric.buildActivity(Home.class).setup()){
             Home h=ctl.get();View page=home(h);samples(h);
+            assertEquals(8,Lang.choices(h).length);
+            if(en){
+                assertEquals(key.substring(0,2),h.getString(R.string.lang_code).equals("日本語")?"ja":h.getString(R.string.lang_code).equals("한국어")?"ko":h.getString(R.string.lang_code).toLowerCase(Locale.ROOT));
+                assertTrue(h.getString(R.string.fix_wait,12).contains("12"));
+                assertTrue(h.getString(R.string.wifi_delete_hint,"Données").contains("Données"));
+                assertEquals("01-01 10:30  "+h.getString(R.string.lang_received)+"  测试.txt",Lang.history(h,"01-01 10:30  接收  测试.txt"));
+            }
             shot(h,key+"off",false);
             Rect expected=position(page,text(page,h.getString(R.string.msg_start_sharing)));
             assertTrue(expected.height()>=h.dp(48));
             int[] ids={R.string.msg_sharing_settings,R.string.msg_transfer_log,R.string.msg_data_usage_2,R.string.msg_language,R.string.msg_diagnostics};
             String[] names={"settings","history","traffic","language","diagnostics"};
             for(int i=0;i<names.length;i++){
-                click(page,i==3?"中 / EN":h.getString(i==0?R.string.msg_settings:ids[i]));
+                click(page,i==3?h.getString(R.string.lang_code)+" ▾":h.getString(i==0?R.string.msg_settings:ids[i]));
                 shot(h,key+names[i],true);View panel=root(dialog());
                 text(panel,h.getString(ids[i]));
                 if(i==0){
@@ -524,6 +536,11 @@ public class PanelTest {
     @Test @Config(shadows=StorageAccess.class) public void installApkDark()throws Exception{apkFlow(true,false);}
     @Test @Config(shadows=StorageAccess.class,qualifiers="en-rUS-w360dp-h740dp-normal-long-port-xhdpi")
     public void installApkEnglish()throws Exception{apkFlow(true,true);}
+    @Test @Config(shadows=StorageAccess.class,qualifiers="fr-rFR-w360dp-h740dp-normal-long-port-xhdpi") public void apkfr()throws Exception{apkFlow(true,true);}
+    @Test @Config(shadows=StorageAccess.class,qualifiers="de-rDE-w360dp-h740dp-normal-long-port-xhdpi") public void apkde()throws Exception{apkFlow(true,true);}
+    @Test @Config(shadows=StorageAccess.class,qualifiers="es-rES-w360dp-h740dp-normal-long-port-xhdpi") public void apkes()throws Exception{apkFlow(true,true);}
+    @Test @Config(shadows=StorageAccess.class,qualifiers="ja-rJP-w360dp-h740dp-normal-long-port-xhdpi") public void apkja()throws Exception{apkFlow(true,true);}
+    @Test @Config(shadows=StorageAccess.class,qualifiers="ko-rKR-w360dp-h740dp-normal-long-port-xhdpi") public void apkko()throws Exception{apkFlow(true,true);}
     private void apkFlow(boolean night,boolean en)throws Exception{
         prepare(night).edit().putBoolean(LanService.ALL,true).commit();
         try(var ctl=Robolectric.buildActivity(Home.class).setup()){
@@ -546,7 +563,7 @@ public class PanelTest {
             click(root(log),file);
             waitUntil(()->ShadowDialog.getLatestDialog()!=log);
             Dialog ask=dialog();text(root(ask),h.getString(R.string.install_title));
-            shot(h,(en?"en-":night?"dark-":"light-")+"apk",true);
+            shot(h,(en?h.getResources().getConfiguration().getLocales().get(0).getLanguage()+"-":night?"dark-":"light-")+"apk",true);
             click(footer(root(ask)),h.getString(R.string.msg_cancel));
             assertNull(Shadows.shadowOf(h).getNextStartedActivity());
             for(int attempt=0;attempt<3;attempt++){

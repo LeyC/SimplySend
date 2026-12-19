@@ -163,7 +163,7 @@ function manageLinks(missing){
   list.append(row);
  });
  if(!shortcuts.length)list.append(el('p','',uiText('尚无快捷入口，点击「添加文件夹」选择。')));
- panel(uiText('管理快捷访问'),el('p','',uiText('保存在手机上，同一共享范围的配对电脑共用。改名和移除只影响快捷入口。')),bar,list);
+ panel(uiText('管理收藏文件夹'),el('p','',uiText('保存在手机上，同一共享范围的配对电脑共用。改名和移除只影响快捷入口。')),bar,list);
  if(missing)list.querySelector('.bad')?.scrollIntoView({block:'nearest'});
 }
 $('manageQuick').onclick=()=>manageLinks();

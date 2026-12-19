@@ -21,6 +21,7 @@ abstract class SheetHost extends Activity {
     int rule(){return night?0xff35435b:0xffe2e9f4;}
     int positive(){return night?0xff61e2bd:0xff06775e;}
     int goodBg(){return night?0xff153f3d:0xffdff7ed;}
+    static final int STOP_NIGHT_BG=0xff58333e,STOP_NIGHT_TEXT=0xffffc1c2;
     int danger(){return night?0xffffa69f:0xffb93936;}
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     GradientDrawable shape(int color,int radius){
@@ -137,7 +138,8 @@ abstract class SheetHost extends Activity {
         }
         void submit(int text,boolean danger,Runnable fn){
             footer.setVisibility(View.VISIBLE);
-            action(footer,getString(text),danger?0xffbd3e3d:BLUE,WHITE,v->fn.run());
+            boolean dimStop=night&&text==R.string.msg_stop_sharing;
+            action(footer,getString(text),dimStop?STOP_NIGHT_BG:danger?0xffbd3e3d:BLUE,dimStop?STOP_NIGHT_TEXT:WHITE,v->fn.run());
         }
         void show(){
             if(isFinishing()||isDestroyed())return;

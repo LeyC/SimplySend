@@ -36,11 +36,11 @@ const api=(route,h={},body='')=>page.evaluate(([r,h,b])=>api(r,h,b),[route,h,bod
  await page.route('http://pad.local:8888/presence',r=>r.fulfill({json:{nearbox:3,id:'tablet'},headers:{'access-control-allow-origin':'*'}}));
  await page.route('http://jc.local:8787/presence',r=>r.fulfill({json:{nearbox:3,id:'local-fixture'},headers:{'access-control-allow-origin':'*'}}));
  await page.evaluate(()=>{const data=getDevices();data[0].backup=location.origin;saveDevices(data);});
- await click('#devices');await page.getByText('在线',{exact:true}).waitFor();
+ await click('#devices');await page.locator('.deviceCard').filter({hasText:'pad.local:8888'}).getByText('在线',{exact:true}).waitFor();
  await page.waitForFunction(()=>!document.querySelector('.deviceCards').innerText.includes('检测中'));
  await page.screenshot({path:'devices3.png'});
  await page.evaluate(()=>{let d=getDevices();d[1].backup=location.origin;saveDevices(d);deviceCenter();});
- await page.getByText('地址冲突',{exact:true}).waitFor();await click('#closePanel');
+ await page.locator('.deviceCard').filter({hasText:'pad.local:8888'}).getByText('地址冲突',{exact:true}).waitFor();await click('#closePanel');
  console.log('Primary / fallback different-device warning verified');
  await click('#mkdir');await page.fill('#folderName','测试目录');await page.press('#folderName','Enter');await row('测试目录').waitFor();
  await page.keyboard.press('Control+z');await row('测试目录').waitFor({state:'detached'});assert(!fs.existsSync(path.join(docs,'测试目录')));

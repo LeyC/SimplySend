@@ -69,7 +69,7 @@ async function openPath(next,opts={}){
       if(i)$('crumb').append(' / ');
       const b=el('button','',d.name);b.onclick=()=>openPath(path.slice(0,i+1));$('crumb').append(b);
     });
-    showDirectory(dir);entered(opts);draw();restorePosition(opts);
+    showDirectory(dir);entered(opts);enteredTab(opts);draw();restorePosition(opts);
   }catch(e){
     if(serial!==request)return;
     if($('files').hidden)reset(e.message);else $('err').textContent=e.message;
@@ -102,7 +102,7 @@ $('dismiss').onclick=()=>$('dialog').close();
 $('folderForm').onsubmit=async e=>{
   e.preventDefault();const name=$('folderName').value.trim();if(!name)return;
   $('dialog').close();
-  try{const folder=await api('/mkdir',{'X-Id':current().id,'X-Name':encodeURIComponent(name)});$('search').value='';await openPath(path,{select:folder.id});}
+  try{const folder=await api('/mkdir',{'X-Id':current().id,'X-Name':encodeURIComponent(name)});beginUndo('mkdir');if(folder.undo)undoBatch.push({token:folder.undo});$('search').value='';await openPath(path,{select:folder.id});}
   catch(err){$('err').textContent=err.message;}
 };
 

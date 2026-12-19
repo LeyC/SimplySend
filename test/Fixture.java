@@ -35,7 +35,7 @@ public class Fixture implements ShareServer.Storage {
     public OutputStream append(Entry e)throws IOException{return Files.newOutputStream(Paths.get(e.id),StandardOpenOption.APPEND);}
     public static void main(String[] args)throws Exception{
         Map<String,byte[]> assets=new HashMap<>();
-        for(String f:new String[]{"index.html","app.js","style.css","tools.js","tools.css","plus.js","plus.css","hash.js","manifest.webmanifest","nearbox.svg"})
+        for(String f:new String[]{"index.html","app.js","style.css","tools.js","tools.css","plus.js","plus.css","hash.js","manifest.webmanifest","nearbox.svg","hub.js","hub.css","queue.js"})
             assets.put(f.equals("index.html")?"/":"/"+f,Files.readAllBytes(Paths.get(args[0],f)));
         Fixture store=new Fixture();
         ShareServer.Storage backend=store;
@@ -56,6 +56,7 @@ public class Fixture implements ShareServer.Storage {
         InetAddress ip=InetAddress.getByName("127.0.0.1");
         LocalTls tls=args.length>2?new LocalTls(Files.createTempDirectory(Paths.get("."),"cert").toFile(),"jc",ip):null;
         try(ShareServer s=new ShareServer(ip,8,backend,assets,8787,tls==null?null:tls.context,new ShareServer.State())){
+            s.deviceName="小米手机";s.readOnly=Boolean.getBoolean("nearbox.readonly");
             s.alias="jc.local:"+s.port();
             s.start();System.out.println(s.scheme+s.host+" "+s.code+" "+store.root.toAbsolutePath().normalize());
             System.in.read();

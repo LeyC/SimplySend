@@ -1,6 +1,6 @@
 # 近传 NearBox
 
-2.2.0 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS 3.6.2 和 SLF4J API 2.0.7。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「近传-2.2-使用说明.md」。
+3.0.0 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「近传-3.0-使用说明.md」。
 
 ## Windows 构建
 
@@ -24,6 +24,9 @@
 - LocalTls.java 通过 JCA 生成每台设备的自签名证书并初始化 TLS。PhoneState.java 负责回收站索引、授权记录、日志和缩略图。QuickTile.java 负责安卓快捷开关。
 - app/src/main/assets 存放电脑端页面、样式及脚本。
 
+- Archives.java 通过 Zip4j 和 Commons Compress 操作压缩包。TrafficChart.java 绘制速度，PhoneState.java 写入历史流量。SettingsFile.java 仅导入导出指定字段。
+- hub.js 提供设备入口、标签页和压缩面板，queue.js 运行并发任务。运行 node device-center.cjs 近传-设备中心.html 生成独立入口。
+
 ## 测试
 
 test 下的测试程序独立于 APK。浏览器集成测试需 JDK 17、Node.js 24、playwright-core 和 Chrome，CHROME 环境变量指向浏览器可执行文件。在工程目录下安装测试依赖并运行下列命令。
@@ -32,14 +35,15 @@ test 下的测试程序独立于 APK。浏览器集成测试需 JDK 17、Node.js
 npm install --no-save playwright-core
 New-Item -ItemType Directory -Force test-run
 Set-Location test-run
-javac -encoding UTF-8 -d . ../app/src/main/java/lan/nearbox/ShareServer.java ../app/src/main/java/lan/nearbox/DiskFiles.java ../app/src/main/java/lan/nearbox/LocalTls.java ../app/src/main/java/lan/nearbox/FolderScan.java ../test/Fixture.java
+javac -encoding UTF-8 -cp "../libs/*" -d . ../app/src/main/java/lan/nearbox/Archives.java ../test/ArchiveSamples.java ../app/src/main/java/lan/nearbox/ShareServer.java ../app/src/main/java/lan/nearbox/DiskFiles.java ../app/src/main/java/lan/nearbox/LocalTls.java ../app/src/main/java/lan/nearbox/FolderScan.java ../test/Fixture.java
 node ../test/smoke.cjs
 node ../test/smoke.cjs --disk
 node ../test/v2.cjs
 node ../test/v21.cjs
 node ../test/v22.cjs
+node ../test/v30.cjs
 javac -cp "../libs/*" -d . ../test/NameTest.java
 java -cp ".;../libs/*" NameTest
 ```
 
-测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。测试框架和编译工具均未打包。
+测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。PhonePreview.java 另需 nativeruntime-dist-compat 1.0.16 用于 Android 控件绘制。测试框架和编译工具均未打包。

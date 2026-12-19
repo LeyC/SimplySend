@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core');
 const {spawn}=require('child_process');
 const assets=path.resolve(__dirname,'../app/src/main/assets');
 const disk=process.argv.includes('--disk');
-const proc=spawn('java',['-cp','.','lan.nearbox.Fixture',assets,...(disk?['disk']:[])],{windowsHide:true,stdio:['pipe','pipe','inherit']});
+const proc=spawn('java',['-cp','.'+path.delimiter+'../NearBox/libs/*','lan.nearbox.Fixture',assets,...(disk?['disk']:[])],{windowsHide:true,stdio:['pipe','pipe','inherit']});
 let browser;
 (async()=>{
  const info=(await require('events').once(proc.stdout,'data'))[0].toString().trim();

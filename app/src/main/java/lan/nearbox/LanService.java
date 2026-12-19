@@ -16,6 +16,33 @@ public final class LanService extends Service {
     static final String PREFS="local", TREE="tree";
     static final String ALL="allStorage";
     private boolean all;
+    static void defaults(Context c,SharedPreferences p){
+        if(!p.contains("deviceId")){
+            boolean fresh=!p.contains(TREE)&&!p.contains(ALL)&&!p.contains("label")&&!p.contains("port");
+            boolean pad=c.getResources().getConfiguration().smallestScreenWidthDp>=600;
+            SharedPreferences.Editor ed=p.edit().putString("deviceId",UUID.randomUUID().toString());
+            if(fresh&&pad)ed.putString("label","pad").putInt("port",8888);
+            ed.apply();
+        }
+    }
+    static String ssid(Context ctx){
+        try{
+            if(ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return "";
+            android.net.wifi.WifiManager wifi=ctx.getApplicationContext().getSystemService(android.net.wifi.WifiManager.class);
+            String net=wifi.getConnectionInfo().getSSID();
+            if(net!=null&&!net.equalsIgnoreCase("<unknown ssid>")){
+                if(net.length()>1&&net.startsWith("\"")&&net.endsWith("\""))net=net.substring(1,net.length()-1);
+                return net;
+            }
+        }catch(Exception ignored){}
+        return "";
+    }
+    static boolean trusted(Context ctx,SharedPreferences p){
+        String name=ssid(ctx);
+        return !name.isEmpty()&&p.getStringSet("nets",Collections.emptySet()).contains(name);
+    }
+    static String device(SharedPreferences p){return p.getString("device",Build.MODEL==null?"安卓设备":Build.MODEL);}
+
     private final LocalName localName=new LocalName();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private volatile boolean closed;
@@ -93,8 +120,12 @@ public final class LanService extends Service {
             try{
                 LinkAddress a=wifi();
                 if(a==null){ui.post(()->finish("请连接有 IPv4 地址的 Wi-Fi 后重试"));return;}
+                SharedPreferences config=getSharedPreferences(PREFS,0);defaults(this,config);
+                if((config.getBoolean("restrict",false)||"auto".equals(i.getAction()))&&!trusted(this,config)){
+                    ui.post(()->finish("当前 Wi-Fi 不在可信列表或无法识别，请检查定位权限和共享设置"));return;
+                }
                 Map<String,byte[]> web=new HashMap<>();
-                for(String file:new String[]{"index.html","app.js","style.css","tools.js","tools.css","plus.js","plus.css","hash.js","manifest.webmanifest","nearbox.svg"}){
+                for(String file:new String[]{"index.html","app.js","style.css","tools.js","tools.css","plus.js","plus.css","hash.js","manifest.webmanifest","nearbox.svg","hub.js","hub.css","queue.js"}){
                     try(InputStream in=getAssets().open(file)){
                         ByteArrayOutputStream buf=new ByteArrayOutputStream();byte[] block=new byte[8192];int n;
                         while((n=in.read(block))!=-1)buf.write(block,0,n);
@@ -108,11 +139,13 @@ public final class LanService extends Service {
                 LocalTls tls=prefs.getBoolean("tls",false)?new LocalTls(getNoBackupFilesDir(),label,a.getAddress()):null;
                 ShareServer ready=new ShareServer(a.getAddress(),a.getPrefixLength(),files,web,
                     prefs.getInt("port",8787),tls==null?null:tls.context,new PhoneState(this));
+                ready.readOnly=prefs.getBoolean("readonly",false);ready.deviceName=device(prefs);
                 ready.label=label;if(tls!=null)ready.fingerprint=tls.fingerprint;
                 ui.post(()->{
                     if(closed || server!=null){ready.close();return;}
                     server=ready;server.start();active=ready;starting=false;ui.postDelayed(check,3000);
                     ui.postDelayed(speedTick,1000);
+                    int expiry=prefs.getInt("retention",0);if(expiry>0&&!ready.readOnly)new Thread(()->ready.expireTrash(expiry),"NearBox expiry").start();
                     refreshTile();
                     localName.start(getApplicationContext(),a.getAddress(),ready);
                 });
@@ -126,7 +159,7 @@ public final class LanService extends Service {
     }
     private void shutdown(){
         closed=true;ui.removeCallbacks(check);ui.removeCallbacks(speedTick);
-        if(server!=null)server.close();
+        if(server!=null){server.close();server.sample();server=null;}
         localName.stop();
         active=null;starting=false;stopForeground(STOP_FOREGROUND_REMOVE);
         refreshTile();

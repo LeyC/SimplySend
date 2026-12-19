@@ -85,6 +85,7 @@ final class DiskFiles implements ShareServer.Storage {
         }
         throw new IOException("Name unavailable");
     }
+    File archiveFile(Entry e)throws IOException{return checked(e).toFile();}
     public InputStream read(Entry e)throws IOException{
         return Files.newInputStream(checked(e),StandardOpenOption.READ,LinkOption.NOFOLLOW_LINKS);
     }

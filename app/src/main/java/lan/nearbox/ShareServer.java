@@ -39,11 +39,15 @@ final class ShareServer implements Closeable {
     private final Map<String,byte[]> assets;
     private final ServerSocket listener;
     private final Set<Socket> clients = new HashSet<>();
-    private final ExecutorService workers = Executors.newFixedThreadPool(8);
+    private final ExecutorService workers = Executors.newFixedThreadPool(16);
     private final SecureRandom random = new SecureRandom();
     private final Map<String,Entry> seen = new ConcurrentHashMap<>();
     private final Map<String,String> keys = new HashMap<>();
     static class State {
+        File scratch(){return null;}
+        void connected(String ip){}
+        void sample(long received,long sent){}
+        String publicId(){return "local-fixture";}
         final Map<String,String> map=new ConcurrentHashMap<>();
         String get(String name){return map.getOrDefault(name,"");}
         void put(String name,String value){map.put(name,value);}
@@ -65,7 +69,19 @@ final class ShareServer implements Closeable {
         protected boolean removeEldestEntry(Map.Entry<String,String> e){return size()>1024;}
     });
     final AtomicLong incoming=new AtomicLong(),outgoing=new AtomicLong();
+    volatile boolean readOnly;
+    volatile String deviceName="近传",lastIssue="";
     volatile long pulse;
+    final long[][] chart=new long[2][60];
+    private final Map<String,Archives> archives=new ConcurrentHashMap<>();
+    boolean listening(){return !stopped&&listener.isBound()&&!listener.isClosed();}
+    private static final class Change{
+        Entry original,after,parent,dest;
+        String op,trash;
+    }
+    private final Map<String,Change> undo=new LinkedHashMap<String,Change>(){
+        protected boolean removeEldestEntry(Map.Entry<String,Change> e){return size()>500;}
+    };
     volatile String rates="接收 0 KB/s   ·   发送 0 KB/s";
     private long sampled=System.nanoTime();
     private final Map<String,FolderScan> scans=new ConcurrentHashMap<>();
@@ -76,7 +92,12 @@ final class ShareServer implements Closeable {
     void sample(){
         long now=System.nanoTime();
         double dt=(now-sampled)/1e9;sampled=now;
-        rates="接收 "+speed(incoming.getAndSet(0),dt)+"   ·   发送 "+speed(outgoing.getAndSet(0),dt);
+        long rx=incoming.getAndSet(0),tx=outgoing.getAndSet(0);
+        dt=Math.max(.001,dt);
+        rates="接收 "+speed(rx,dt)+"   ·   发送 "+speed(tx,dt);
+        for(long[] series:chart)System.arraycopy(series,1,series,0,59);
+        chart[0][59]=(long)(rx/dt);chart[1][59]=(long)(tx/dt);
+        if(rx+tx>0)state.sample(rx,tx);
     }
     private OutputStream counted(OutputStream out){
         return new FilterOutputStream(out){
@@ -118,7 +139,7 @@ final class ShareServer implements Closeable {
                 while(!stopped) {
                     Socket s=listener.accept();
                     synchronized(clients) {
-                        if(stopped || clients.size()>=8 || !local(s.getInetAddress())) { s.close(); continue; }
+                        if(stopped || clients.size()>=20 || !local(s.getInetAddress())) { s.close(); continue; }
                         clients.add(s);
                         workers.execute(()->{
                             try(Socket sock=s) {
@@ -181,7 +202,7 @@ final class ShareServer implements Closeable {
         StringBuilder b=new StringBuilder("{\"name\":").append(quote(dir.name))
             .append(",\"total\":").append(capacity[0]).append(",\"free\":").append(capacity[1])
             .append(",\"scope\":").append(quote(scope))
-            .append(",\"writable\":").append(fs.writable(dir)).append(",\"items\":[");
+            .append(",\"writable\":").append(!readOnly&&fs.writable(dir)).append(",\"items\":[");
         boolean first=true;
         for(Entry e:fs.list(dir)){
             if(internal(e.name))continue;
@@ -189,7 +210,7 @@ final class ShareServer implements Closeable {
             if(!first)b.append(',');
             first=false;
             b.append("{\"id\":").append(quote(remember(e))).append(",\"name\":").append(quote(e.name))
-                .append(",\"mutable\":").append(fs.writable(dir)).append(",\"dir\":").append(e.dir).append(",\"size\":").append(e.size)
+                .append(",\"mutable\":").append(!readOnly&&fs.writable(dir)).append(",\"dir\":").append(e.dir).append(",\"size\":").append(e.size)
                 .append(",\"time\":").append(e.time).append('}');
         }
         return b.append("]}").toString();
@@ -210,7 +231,7 @@ final class ShareServer implements Closeable {
             "Cache-Control: no-store\r\nContent-Type: "+type+"\r\n"+
             (length<0?"":"Content-Length: "+length+"\r\n")+extra+
             "X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n"+
-            "Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'\r\n\r\n"));
+            "Content-Security-Policy: default-src 'self'; connect-src 'self' http: https:; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'\r\n\r\n"));
     }
     private static void json(OutputStream out,int status,String json) throws IOException{
         byte[] data=bytes(json);header(out,status,"application/json; charset=utf-8",data.length,"");out.write(data);
@@ -228,7 +249,7 @@ final class ShareServer implements Closeable {
         }
         out.flush();
     }
-    private static boolean valid(String name){
+    static boolean valid(String name){
         return !internal(name) && !name.isEmpty() && !name.equals(".") && !name.equals("..") && bytes(name).length<=240 &&
             !name.matches(".*[\\\\/:*?\"<>|\\p{Cntrl}].*") && name.indexOf('\n')<0 && name.indexOf('\r')<0 &&
             !name.endsWith(".") && name.trim().equals(name);
@@ -279,7 +300,7 @@ final class ShareServer implements Closeable {
         if(!known){
             if(!proof.isEmpty()){error(out,403,"请重新输入配对码");return;}
             int status=login(h.get("x-code"));
-            if(status!=200){error(out,status,status==429?"尝试过多，请等 30 秒再试":"配对码错误，请查看手机");return;}
+            if(status!=200){lastIssue="配对码错误或尝试过多";error(out,status,status==429?"尝试过多，请等 30 秒再试":"配对码错误，请查看手机");return;}
             if(tls && ("7".equals(keep)||"always".equals(keep))){
                 grant=token();id=hash(bytes(grant));known=true;
                 valid.append(id).append(' ').append("7".equals(keep)?now+604800000L:Long.MAX_VALUE).append('\n');
@@ -288,6 +309,7 @@ final class ShareServer implements Closeable {
         }
         lastUse=System.nanoTime();
         String key=token();devices.put(key,peer());pulse=System.nanoTime();if(known)trusted.put(key,id);
+        lastIssue="";state.connected(peer());
         json(out,200,"{\"key\":"+quote(key)+",\"grant\":"+quote(grant)+"}");
     }
     private synchronized void log(String verb,String name){
@@ -367,7 +389,7 @@ final class ShareServer implements Closeable {
         }
         throw new IOException();
     }
-    private void duplicate(Entry e,Entry target,int depth)throws IOException{
+    private Entry duplicate(Entry e,Entry target,int depth)throws IOException{
         if(depth>80||stopped||!valid(e.name))throw new IOException();
         Entry copy=fs.create(target,e.name,e.dir);
         if(e.dir){
@@ -377,18 +399,51 @@ final class ShareServer implements Closeable {
             catch(IOException failure){fs.discard(copy);throw failure;}
             fs.complete(copy);
         }
+        return copy;
     }
-    private synchronized void edit(String op,Entry e,String target,String name)throws IOException{
+    synchronized void expireTrash(int days){
+        if(readOnly||days<=0)return;
+        for(String line:state.get(binKey()).split("\n")){
+            if(stopped)return;
+            String[] a=line.split(" ");
+            try{if(a.length==7&&Long.parseLong(a[6])<System.currentTimeMillis()-days*86400000L)restore(a[0],true);}
+            catch(Exception ignored){}
+        }
+    }
+    private synchronized String record(Change c,String key){
+        String id=token();undo.put(key+":"+id,c);return id;
+    }
+    private synchronized void revert(String id)throws IOException{
+        Change c=undo.get(id);
+        if(c==null)throw new IOException();
+        if(c.trash!=null)restore(c.trash,false);
+        else{
+            Entry fresh=fs.stat(c.after);
+            if(fresh.dir!=c.after.dir||!fresh.name.equals(c.after.name)||fresh.size!=c.after.size||fresh.time!=c.after.time)throw new IOException();
+            guardFolder(fresh);
+            if(c.op.equals("/copy")||c.op.equals("/mkdir")){
+                if(fresh.dir&&!fs.list(fresh).isEmpty()&&c.op.equals("/mkdir"))throw new IOException();
+                parents.put(fresh.id,c.dest);trash(fresh);
+            }else{
+                if(child(c.parent,c.original.name)!=null)throw new IOException();
+                fs.relocate(fresh,c.dest,c.parent,c.original.name);invalidate(fresh);
+            }
+        }
+        undo.remove(id);log("撤销",c.original.name);
+    }
+    private synchronized String edit(String op,Entry e,String target,String name,String key)throws IOException{
         Entry p=parent(e);
+        Change c=new Change();c.parent=p;c.op=op;c.original=e;
         if(!op.equals("/copy"))guardFolder(e);
-        if(op.equals("/trash")){trash(e);return;}
+        if(op.equals("/trash")){c.trash=trash(e);return record(c,key);}
         Entry dest=op.equals("/rename")?p:lookup(target);
         if(!dest.dir||!fs.writable(dest)||dest.id.equals(e.id)||dest.id.startsWith(e.id+"/"))throw new IOException();
-        if(op.equals("/copy")){duplicate(e,dest,0);log("复制",e.name);return;}
+        c.dest=dest;
+        if(op.equals("/copy")){c.after=fs.stat(duplicate(e,dest,0));log("复制",e.name);return record(c,key);}
         if(!op.equals("/rename"))name=e.name;
         if(!valid(name)||child(dest,name)!=null)throw new IOException();
-        fs.relocate(e,p,dest,name);invalidate(e);
-        log(op.equals("/rename")?"重命名":"移动",name);
+        c.after=fs.relocate(e,p,dest,name);invalidate(e);
+        log(op.equals("/rename")?"重命名":"移动",name);return record(c,key);
     }
     private void discardPart(Part p){
         if(p.tmp!=null && p.actual==null)try{fs.discard(p.tmp);}catch(Exception ignored){}
@@ -513,6 +568,14 @@ final class ShareServer implements Closeable {
             if(h.put(k,row.substring(p+1).trim())!=null)return;
         }
         String authority=h.get("host"), localName=alias;
+        if("GET".equals(req[0])&&path.equals("/presence")&&(host.equals(authority)||!localName.isEmpty()&&localName.equalsIgnoreCase(authority))){
+            String origin=h.getOrDefault("origin","null").toLowerCase(Locale.ROOT);
+            if(!origin.equals("null")&&!origin.matches("https?://([a-z0-9-]+\\.local|localhost|(?:10|127)\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2[0-9]|3[01])\\.\\d+\\.\\d+)(:[0-9]+)?")){
+                error(out,403,"仅支持局域网设备中心");return;
+            }
+            byte[] marker=bytes("{\"nearbox\":3,\"id\":"+quote(state.publicId())+"}");
+            header(out,200,"application/json",marker.length,"Access-Control-Allow-Origin: *\r\n");out.write(marker);return;
+        }
         if((!host.equals(authority) && (localName.isEmpty() || !localName.equalsIgnoreCase(authority))) ||
            (h.containsKey("origin") && !(scheme+authority).equalsIgnoreCase(h.get("origin"))) ||
            h.containsKey("transfer-encoding")){error(out,403,"仅允许通过手机显示的地址访问");return;}
@@ -550,6 +613,11 @@ final class ShareServer implements Closeable {
         if(!authenticated(key)){error(out,401,"请重新配对");return;}
         pulse=System.nanoTime();
         if(path.equals("/pulse")){json(out,200,"{}");return;}
+        if(readOnly&&(!path.matches("/(session|list|signature|hash|analysis|scanStatus|disconnect|zip|download|receipt|bin|history|notes|archives|archiveStatus|info)")||
+             path.equals("/archives")&&!"list".equals(h.get("x-op"))||
+             path.equals("/notes")&&len>0||"clear".equals(h.get("x-action")))){
+            error(out,403,"当前设备为只读共享");return;
+        }
         Entry entry=path.equals("/zip")?seen.get("root"):id==null?null:seen.get(id);
         if(entry==null){error(out,404,"请刷新目录后重试");return;}
         lastUse=System.nanoTime();
@@ -557,7 +625,30 @@ final class ShareServer implements Closeable {
         boolean sending=false;
         try {
             String job=key+":"+h.getOrDefault("x-job","");
-            if(path.equals("/receipt")){
+            if(path.equals("/info")){
+                json(out,200,"{\"device\":"+quote(deviceName)+",\"alias\":"+quote(alias)+",\"host\":"+quote(host)+",\"readonly\":"+readOnly+",\"publicId\":"+quote(state.publicId())+"}");
+            }else if(path.equals("/archives")){
+                if(len>2097152)throw new IOException();
+                byte[] body=new byte[(int)len];new DataInputStream(in).readFully(body);
+                String[] fields=new String(body,StandardCharsets.UTF_8).split("\n",-1);
+                if(fields.length!=2)throw new IOException();
+                List<Entry> chosen=new ArrayList<>();
+                for(String uid:fields[0].split(","))chosen.add(lookup(uid));
+                Set<Integer> pick=new HashSet<>();
+                if(!fields[1].isEmpty())for(String n:fields[1].split(","))pick.add(Integer.parseInt(n));
+                String owner=key,op=h.get("x-op");
+                Archives arc=new Archives(fs,state.scratch(),()->stopped||!devices.containsKey(owner));
+                if(archives.putIfAbsent(key,arc)!=null){error(out,409,"已有压缩任务");return;}
+                try{
+                    String result=arc.run(entry,chosen,op,decoded(h,"x-name"),decoded(h,"x-password").toCharArray(),pick);
+                    if(!"list".equals(op))log("extract".equals(op)?"解压":"压缩",decoded(h,"x-name"));
+                    json(out,200,result);
+                }finally{archives.remove(key);}
+            }else if(path.equals("/archiveStatus")){
+                Archives arc=archives.get(key);json(out,200,arc==null?"{}":arc.status("cancel".equals(h.get("x-action"))));
+            }else if(path.equals("/undo")){
+                revert(key+":"+h.get("x-undo"));json(out,200,"{}");
+            }else if(path.equals("/receipt")){
                 json(out,200,"{\"sha\":"+quote(receipts.getOrDefault(job,""))+"}");
             }else if(path.equals("/analysis") && entry.dir){
                 FolderScan scan=new FolderScan(fs);
@@ -609,7 +700,7 @@ final class ShareServer implements Closeable {
                 if(path.equals("/purge")&&!"permanent".equals(h.get("x-confirm"))){error(out,400,"需要确认永久删除");return;}
                 restore(h.get("x-item"),path.equals("/purge"));json(out,200,"{}");
             }else if(path.matches("/(rename|copy|move|trash)")){
-                edit(path,entry,h.get("x-target"),decoded(h,"x-name"));json(out,200,"{}");
+                String action=edit(path,entry,h.get("x-target"),decoded(h,"x-name"),key);json(out,200,"{\"undo\":"+quote(action)+"}");
             }else if(path.matches("/(begin|chunk|abort)")&&entry.dir){
                 json(out,200,chunk(path,entry,h,key,in,len));
             }else if(path.equals("/zip")){
@@ -649,15 +740,18 @@ final class ShareServer implements Closeable {
                 if(!dir){
                     boolean ok=false;
                     try {
-                        try(OutputStream dest=fs.write(created)){copy(in,dest,len);}
+                        try(OutputStream dest=fs.write(created)){copy(in,dest,len);incoming.addAndGet(len);}
                         ok=true;
                     } finally {if(!ok)fs.discard(created);}
                     received.incrementAndGet();
                     fs.complete(created);
                 }
                 parents.put(created.id,entry);
-                json(out,200,"{\"name\":"+quote(created.name)+",\"id\":"+quote(remember(created))+"}");
+                String undoId="";
+                if(dir){Change c=new Change();c.op=path;c.dest=entry;c.original=c.after=created;undoId=record(c,key);}
+                json(out,200,"{\"undo\":"+quote(undoId)+",\"name\":"+quote(created.name)+",\"id\":"+quote(remember(created))+"}");
             } else error(out,404,"请刷新目录");
+        } catch(Archives.Problem e){error(out,400,e.getMessage());
         } catch(BadHash e){
             error(out,422,"SHA-256 校验失败，未替换原文件");
         } catch(Exception e){

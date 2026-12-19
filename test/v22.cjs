@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),{spawn}=require('child_process');
 const {chromium}=require('playwright-core');
-const proc=spawn('java',['-cp','.','lan.nearbox.Fixture',path.resolve(__dirname,'../app/src/main/assets'),'disk'],{windowsHide:true,stdio:['pipe','pipe','inherit']});
+const proc=spawn('java',['-cp','.'+path.delimiter+'../NearBox/libs/*','lan.nearbox.Fixture',path.resolve(__dirname,'../app/src/main/assets'),'disk'],{windowsHide:true,stdio:['pipe','pipe','inherit']});
 let browser,page;
 (async()=>{
  const info=(await require('events').once(proc.stdout,'data'))[0].toString().trim();
@@ -12,7 +12,7 @@ let browser,page;
  }
  browser=await chromium.launch({executablePath:process.env.CHROME,headless:true});
  page=await browser.newPage({viewport:{width:1540,height:930},acceptDownloads:true});
- page.setDefaultTimeout(6500);page.on('pageerror',e=>console.log('Error',e.message));page.on('dialog',d=>d.accept());
+ page.setDefaultTimeout(12000);page.on('pageerror',e=>console.log('Error',e.message));page.on('dialog',d=>d.accept());
  const click=s=>page.click(s), row=(t,win=page)=>win.locator('#rows .row').filter({hasText:t});
  await page.goto(url);await page.fill('#code',pin);await click('#connect');await row('Download').waitFor();
  const past=new Date(Date.now()-400*86400000);

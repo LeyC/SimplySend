@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),{spawn}=require('child_process');
 const {chromium}=require('playwright-core');
-const proc=spawn('java',['-cp','.','lan.nearbox.Fixture',path.resolve(__dirname,'../app/src/main/assets'),'disk','tls'],{windowsHide:true,stdio:['pipe','pipe','inherit']});
+const proc=spawn('java',['-cp','.'+path.delimiter+'../NearBox/libs/*','lan.nearbox.Fixture',path.resolve(__dirname,'../app/src/main/assets'),'disk','tls'],{windowsHide:true,stdio:['pipe','pipe','inherit']});
 let browser,page;
 (async()=>{
  const info=(await require('events').once(proc.stdout,'data'))[0].toString().trim();

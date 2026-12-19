@@ -12,7 +12,7 @@ function address(raw){
  !/^([a-z0-9][a-z0-9-]*\.local|localhost|(?:192\.168|172\.(?:1[6-9]|2[0-9]|3[01])|10\.\d+|127\.0)\.\d+\.\d+)$/.test(u.hostname))throw Error(uiText('请填写 .local 或局域网 IPv4 地址和端口'));
  return u.origin;
 }
-const seedDevices=()=>[{label:'小米手机',url:'http://jc.local:8787',kind:'手机'},{label:'联想 Yoga Pad Pro',url:'http://pad.local:8888',kind:'平板'}];
+const seedDevices=()=>[{label:'手机',url:'http://jc.local:8787',kind:'手机'},{label:'平板',url:'http://pad.local:8888',kind:'平板'}];
 function deviceLabel(d){return !d.custom&&!d.id?uiText(d.label):d.label;}
 function getDevices(){
  let a=jsonRead('nbDevices',seedDevices());
@@ -34,7 +34,7 @@ function rememberDevice(){
 }
 function editDevice(i=-1){
  const list=getDevices(),v=list[i]||{};
- const name=inputField(deviceLabel(v),uiText('设备名称')),primary=inputField(v.url,uiText('例如 pad.local:8888')),ip=inputField(v.backup,uiText('例如 192.168.31.191:8888'));
+ const name=inputField(deviceLabel(v),uiText('设备名称')),primary=inputField(v.url,uiText('例如 pad.local:8888')),ip=inputField(v.backup,uiText('例如 192.168.1.20:8888'));
  const type=el('select');for(const text of ['手机','平板','其他'])type.add(new Option(uiText(text),text));
  type.value=v.kind||'手机';
  const fields=el('div','deviceFields');

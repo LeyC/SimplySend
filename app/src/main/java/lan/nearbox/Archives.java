@@ -12,6 +12,7 @@ import lan.nearbox.ShareServer.Entry;
 import static lan.nearbox.ShareServer.quote;
 
 final class Archives {
+    Entry savedEntry;
     static class Problem extends IOException{Problem(String msg){super(msg);}}
     private final ShareServer.Storage fs;
     private final BooleanSupplier stopped;
@@ -152,7 +153,7 @@ final class Archives {
                 if(peek)return "{\"items\":"+preview.toString()+",\"count\":"+count+"}";
             }
             check();
-            Entry saved=fs.relocate(temp,dir,dir,name);temp=null;fs.complete(saved);
+            Entry saved=fs.relocate(temp,dir,dir,name);temp=null;fs.complete(saved);savedEntry=saved;
             return "{\"name\":"+quote(saved.name)+",\"count\":"+count+"}";
         }catch(Problem ex){throw ex;}
         catch(Exception|LinkageError ex){throw new Problem("未完成。请检查密码、格式、可用空间及文件是否损坏");}

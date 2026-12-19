@@ -73,40 +73,90 @@ public final class Home extends SheetHost {
         if(!message.isEmpty())sheet.hint(message);
         sheet.hint(getString(R.string.msg_if_the_ip_address_works_but).trim());sheet.show();
     }
+    private Runnable afterWifiPermission;
     private void networks(){
-        if(!prefs.getBoolean("restrict",false)&&!prefs.getBoolean("auto",false)&&checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
-            confirm(R.string.msg_read_wi_fi_name,getString(R.string.msg_simply_send_needs_location_permission_to),R.string.msg_cancel,R.string.msg_continue,false,
-                ()->requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,android.Manifest.permission.ACCESS_FINE_LOCATION},18));
-            return;
-        }
-        String name=ssid(this);
-        java.util.Set<String> nets=new java.util.LinkedHashSet<>(prefs.getStringSet("nets",java.util.Collections.emptySet()));
+        java.util.Set<String> nets=new java.util.TreeSet<>(prefs.getStringSet("nets",java.util.Collections.emptySet()));
         Sheet sheet=new Sheet(R.string.msg_trusted_wi_fi,R.drawable.ui_wifi);
-        sheet.hint(name.isEmpty()?getString(R.string.msg_cannot_read_the_wi_fi_name):getString(R.string.msg_current_wi_fi)+name);
-        java.util.Set<String> list=new java.util.LinkedHashSet<>(nets);if(!name.isEmpty())list.add(name);
-        if(!list.isEmpty()){
-            LinearLayout wifi=sheet.group();
-            for(String n:list){
-                if(wifi.getChildCount()>0)divider(wifi);
-                Switch cb=toggle(wifi,n,nets.contains(n));
-                cb.setOnCheckedChangeListener((b,on)->{if(on)nets.add(n);else nets.remove(n);});
-            }
-        }
+        LinearLayout current=sheet.group();
+        LinearLayout list=sheet.group();
         sheet.hint(getString(R.string.msg_select_only_your_own_networks_different));
         LinearLayout box=sheet.group();
         Switch strict=option(box,"restrict",R.string.msg_share_only_on_trusted_wi_fi,false);
         divider(box);
         Switch auto=option(box,"auto",R.string.msg_start_sharing_on_trusted_wi_fi,false);
         sheet.hint(getString(R.string.msg_auto_start_is_checked_when_you));
-        TextView error=sheet.hint("");error.setTextColor(danger());error.setVisibility(View.GONE);
+        class Manager implements Runnable {
+            void edit(String old){
+                Sheet form=new Sheet(old==null?R.string.wifi_add:R.string.wifi_edit_title,R.drawable.ui_wifi);
+                EditText field=input(form.group(),R.string.wifi_name,"SSID",old==null?"":old);
+                field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                field.setSelection(field.length());
+                form.hint(getString(R.string.wifi_edit_hint));
+                form.cancel(R.string.msg_cancel);
+                form.submit(R.string.wifi_done,false,()->{
+                    String value=field.getText().toString();
+                    if(value.trim().isEmpty()||value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>32||
+                        value.matches(".*\\p{Cntrl}.*")){invalid(field,R.string.wifi_invalid);return;}
+                    if(!value.equals(old)&&nets.contains(value)){invalid(field,R.string.wifi_duplicate);return;}
+                    if(old!=null)nets.remove(old);
+                    nets.add(value);form.dismiss();run();
+                });
+                form.show();
+            }
+            void command(LinearLayout row,String name,int title,int color,View.OnClickListener fn){
+                TextView action=label(row,getString(title),14,color,0,true);
+                action.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
+                action.setMinHeight(dp(48));action.setMinWidth(dp(48));action.setGravity(Gravity.CENTER);
+                action.setContentDescription(getString(title)+" "+name);
+                press(action,Color.TRANSPARENT,12,fn);
+            }
+            public void run(){
+                current.removeAllViews();list.removeAllViews();
+                String network=ssid(Home.this);
+                boolean permitted=checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+                label(current,getString(R.string.msg_current_wi_fi).trim(),13,GREY,6,true);
+                if(network.isEmpty()){
+                    if(permitted)label(current,getString(R.string.msg_cannot_read_the_wi_fi_name),14,GREY,7,false);
+                    action(pairRow(current,8),getString(permitted?R.string.wifi_refresh:R.string.msg_read_wi_fi_name),tint(),accent(),v->{
+                        if(permitted){run();return;}
+                        confirm(R.string.msg_read_wi_fi_name,getString(R.string.msg_simply_send_needs_location_permission_to),
+                            R.string.msg_cancel,R.string.msg_continue,false,()->{
+                                afterWifiPermission=()->{if(sheet.dialog.isShowing())run();};
+                                requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,android.Manifest.permission.ACCESS_FINE_LOCATION},18);
+                            });
+                    });
+                }else{
+                    label(current,network,16,INK,6,true);
+                    if(nets.contains(network))label(current,getString(R.string.wifi_trusted),14,positive(),6,true);
+                    else action(pairRow(current,8),getString(R.string.wifi_trust),tint(),accent(),v->{
+                        if(network.equals(ssid(Home.this)))nets.add(network);
+                        run();
+                    });
+                }
+                LinearLayout header=pairRow(list,0);
+                stretch(label(header,getString(R.string.wifi_manage)+" · "+nets.size(),14,INK,0,true),0);
+                command(header,"",R.string.wifi_add,accent(),v->edit(null));
+                if(nets.isEmpty())label(list,getString(R.string.wifi_empty),14,GREY,4,false);
+                for(String n:nets){
+                    divider(list);
+                    LinearLayout row=pairRow(list,0);
+                    stretch(label(row,n,15,INK,0,false),0);
+                    command(row,n,R.string.wifi_edit,accent(),v->edit(n));
+                    command(row,n,R.string.wifi_delete,danger(),v->confirm(R.string.wifi_delete_title,
+                        getString(R.string.wifi_delete_hint,n),R.string.msg_cancel,R.string.wifi_delete,true,()->{nets.remove(n);run();}));
+                }
+            }
+        }
+        new Manager().run();
         sheet.cancel(R.string.msg_cancel);
         sheet.submit(R.string.msg_save,false,()->{
+            Runnable save=()->{
+                prefs.edit().putStringSet("nets",new java.util.HashSet<>(nets)).putBoolean("restrict",strict.isChecked()).putBoolean("auto",auto.isChecked()).apply();
+                sheet.dismiss();
+            };
             if(nets.isEmpty()&&(strict.isChecked()||auto.isChecked())){
-                error.setText(R.string.msg_select_a_network_first);error.setVisibility(View.VISIBLE);
-                error.post(()->sheet.scroll.fullScroll(View.FOCUS_DOWN));return;
-            }
-            prefs.edit().putStringSet("nets",nets).putBoolean("restrict",strict.isChecked()).putBoolean("auto",auto.isChecked()).apply();
-            sheet.dismiss();
+                confirm(R.string.wifi_empty,getString(R.string.wifi_empty_hint),R.string.msg_cancel,R.string.msg_save,false,save);
+            }else save.run();
         });
         sheet.show();
     }
@@ -185,6 +235,13 @@ public final class Home extends SheetHost {
     }
     @Override protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
+        if(req==42){
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null&&"content".equals(data.getData().getScheme())){
+                try{openWith(data.getData(),getContentResolver().getType(data.getData()));}
+                catch(RuntimeException ex){Toast.makeText(this,R.string.history_missing,Toast.LENGTH_LONG).show();}
+            }
+            return;
+        }
         if((req==40||req==41)&&result==RESULT_OK&&data!=null&&data.getData()!=null){
             Uri file=data.getData();
             if(req==41){
@@ -228,7 +285,16 @@ public final class Home extends SheetHost {
     @Override public void onRequestPermissionsResult(int request,String[] names,int[] grants){
         super.onRequestPermissionsResult(request,names,grants);
         if(request==8)begin();
-        if(request==18){if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED)networks();else Toast.makeText(this,getString(R.string.msg_precise_location_is_required_to_read),Toast.LENGTH_LONG).show();}
+        if(request==18){
+            Runnable refresh=afterWifiPermission;afterWifiPermission=null;
+            if(refresh!=null)refresh.run();
+            if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)
+                Toast.makeText(this,R.string.msg_precise_location_is_required_to_read,Toast.LENGTH_LONG).show();
+        }
+    }
+    private int validPort(EditText field){
+        try{int n=Integer.parseInt(field.getText().toString());return n>=1024&&n<=65535?n:0;}
+        catch(NumberFormatException invalid){return 0;}
     }
     private void settings(){
         Sheet sheet=new Sheet(R.string.msg_sharing_settings,R.drawable.ui_sliders);
@@ -239,8 +305,24 @@ public final class Home extends SheetHost {
         EditText port=input(box,R.string.msg_port_1024_65535,"8787",String.valueOf(prefs.getInt("port",8787)));
         port.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         LinearLayout samples=pairRow(box,10);samples.setPadding(0,0,0,dp(5));
-        action(samples,getString(R.string.msg_xiaomi_phone),tint(),accent(),v->{name.setText("mi");port.setText("8787");});
-        action(samples,getString(R.string.msg_tablet),tint(),accent(),v->{name.setText("pad");port.setText("8888");});
+        action(samples,getString(R.string.random_name),tint(),accent(),v->{
+            String chars="abcdefghjkmnpqrstuvwxyz23456789",generated;
+            java.util.Random random=java.util.concurrent.ThreadLocalRandom.current();
+            do{
+                StringBuilder value=new StringBuilder("jc");
+                for(int i=0;i<3;i++)value.append(chars.charAt(random.nextInt(chars.length())));
+                generated=value.toString();
+            }while(generated.equalsIgnoreCase(name.getText().toString().trim()));
+            name.setText(generated);name.setSelection(name.length());
+        });
+        action(samples,getString(R.string.random_port),tint(),accent(),v->{
+            String generated;
+            do{generated=String.valueOf(java.util.concurrent.ThreadLocalRandom.current().nextInt(9000,10000));}
+            while(generated.equals(port.getText().toString()));
+            port.setText(generated);port.setSelection(port.length());
+        });
+        TextView preview=label(box,"",15,accent(),8,true);
+        preview.setGravity(Gravity.CENTER);preview.setTextIsSelectable(true);preview.setPadding(0,0,0,dp(6));
         LinearLayout options=sheet.group();
         Choice theme=new Choice(options,R.string.msg_appearance,new String[]{getString(R.string.msg_follow_system),getString(R.string.msg_light),getString(R.string.msg_dark)},prefs.getInt("theme",0));
         divider(options);
@@ -249,6 +331,19 @@ public final class Home extends SheetHost {
         Switch notify=option(options,"notify",R.string.msg_notify_me_when_a_device_pairs,true);
         divider(options);
         Switch tls=option(options,"tls",R.string.msg_use_https_encryption,false);
+        Runnable refresh=()->{
+            String domain=name.getText().toString().trim().toLowerCase(java.util.Locale.US);
+            int n=validPort(port);
+            preview.setText(!domain.matches("[a-z][a-z0-9]{0,23}")||n==0?getString(R.string.address_invalid):
+                (tls.isChecked()?"https://":"http://")+domain+".local:"+n);
+        };
+        android.text.TextWatcher watcher=new android.text.TextWatcher(){
+            public void afterTextChanged(android.text.Editable value){refresh.run();}
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+        };
+        name.addTextChangedListener(watcher);port.addTextChangedListener(watcher);
+        tls.setOnCheckedChangeListener((button,on)->refresh.run());refresh.run();
         sheet.hint(getString(R.string.msg_verify_the_sha_256_fingerprint_of));
         LinearLayout timeout=sheet.group();
         int[] minutes={15,30,60,0};
@@ -269,8 +364,8 @@ public final class Home extends SheetHost {
             if(model.length()<1||model.length()>40){invalid(nickname,R.string.msg_enter_1_to_40_characters);return;}
             String domain=name.getText().toString().trim().toLowerCase(java.util.Locale.US);
             if(!domain.matches("[a-z][a-z0-9]{0,23}")){invalid(name,R.string.msg_start_with_a_letter_use_up);return;}
-            int n=0;try{n=Integer.parseInt(port.getText().toString());}catch(NumberFormatException ignored){}
-            if(n<1024||n>65535){invalid(port,R.string.msg_choose_a_port_from_1024_to);return;}
+            int n=validPort(port);
+            if(n==0){invalid(port,R.string.msg_choose_a_port_from_1024_to);return;}
             final int portValue=n;int expiry=days[retention.index],mode=theme.index;
             boolean changed=mode!=prefs.getInt("theme",0);
             Runnable save=()->{
@@ -345,14 +440,46 @@ public final class Home extends SheetHost {
         });
         sheet.show();
     }
+    private void openWith(Uri uri,String type){
+        if(isFinishing()||isDestroyed())return;
+        try{
+            Intent view=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,type==null?"*/*":type);
+            view.setClipData(ClipData.newRawUri("",uri));
+            view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(view,getString(R.string.history_open)));
+        }catch(RuntimeException ex){Toast.makeText(this,R.string.history_no_viewer,Toast.LENGTH_LONG).show();}
+    }
+    private void openRecord(Uri uri,String name){
+        if(uri==null){
+            confirm(R.string.history_pick_title,getString(R.string.history_pick_hint,name),R.string.msg_cancel,R.string.history_pick,false,()->{
+                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY,true);
+                try{startActivityForResult(pick,42);}
+                catch(RuntimeException e){Toast.makeText(this,R.string.msg_cannot_open_the_system_file_picker,Toast.LENGTH_LONG).show();}
+            });
+            return;
+        }
+        new Thread(()->{
+            try{
+                String type=HistoryProvider.validate(getApplicationContext(),uri);
+                ui.post(()->openWith(uri,type));
+            }catch(Exception e){
+                ui.post(()->{if(!isFinishing()&&!isDestroyed())Toast.makeText(this,R.string.history_missing,Toast.LENGTH_LONG).show();});
+            }
+        },"Simply Send open record").start();
+    }
     private void history(){
         Sheet sheet=new Sheet(R.string.msg_transfer_log,R.drawable.ui_clock);
-        String raw=stats.get("history");
+        java.util.Map<String,?> snapshot=getSharedPreferences("v2",0).getAll();
+        String raw=snapshot.containsKey("history")?(String)snapshot.get("history"):"";
+        org.json.JSONArray index=HistoryProvider.parse((String)snapshot.get(HistoryProvider.INDEX));
+        int position=0;
         if(raw.trim().isEmpty())sheet.empty(getString(R.string.msg_no_records_yet),getString(R.string.ui_empty_history),R.drawable.ui_clock);
         else{
             sheet.hint(getString(R.string.ui_history_hint));
             LinearLayout group=null;String date="";
             for(String original:raw.split("\n")){
+                Uri uri=HistoryProvider.link(index.optJSONObject(position++),original);
                 if(original.isEmpty())continue;
                 String line=Lang.history(this,original);
                 int gap=line.indexOf("  ",13);
@@ -369,7 +496,12 @@ public final class Home extends SheetHost {
                 glyph(row,incoming?R.drawable.ui_down:outgoing?R.drawable.ui_up:R.drawable.ui_doc,36,8,
                     incoming?positive():outgoing?accent():GREY,incoming?goodBg():outgoing?tint():soft());
                 LinearLayout text=stretch(panel(row,0,0),11);
-                TextView file=label(text,line.substring(gap+2),15,INK,0,true);file.setTextIsSelectable(true);
+                String name=line.substring(gap+2);
+                TextView file=label(text,name,15,INK,0,true);
+                if(uri!=null||incoming||original.startsWith("发送  ",13)){
+                    glyph(row,R.drawable.ui_next,26,3,accent(),Color.TRANSPARENT);
+                    press(row,Color.TRANSPARENT,12,v->openRecord(uri,name));
+                }else file.setTextIsSelectable(true);
                 label(text,line.substring(13,gap)+"   ·   "+line.substring(6,11),13,GREY,4,false);
             }
         }
@@ -484,7 +616,8 @@ public final class Home extends SheetHost {
             label(hero,getString(R.string.msg_files_received)+s.received.get()+getString(R.string.msg_label_)+(mins==0?getString(R.string.msg_stop_manually):getString(R.string.msg_stop_after)+mins+getString(R.string.msg_min_idle)),13,pale,14,false);
             if(!s.fingerprint.isEmpty())button(hero,getString(R.string.msg_view_https_fingerprint),WHITE,BLUE,v->fingerprint(s));
         }else{
-            label(hero,getString(R.string.msg_join_the_same_wi_fi_network),15,pale,15,false);
+            label(hero,getString(R.string.msg_join_the_same_wi_fi_network),15,pale,15,false)
+                .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
         }
         if(!message.isEmpty())label(page,message,14,danger(),16,true);
         if(on){

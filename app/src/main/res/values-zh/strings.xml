@@ -24,12 +24,12 @@
     <string name="msg_diagnostics">"连接诊断"</string>
     <string name="msg_if_the_ip_address_works_but">"\n\n若数字地址能访问而短网址失败，请检查设备是否重名，并在代理中放行 .local。电脑端「我的设备」可分别测试两个地址。"</string>
     <string name="msg_read_wi_fi_name">"读取 Wi-Fi 名称"</string>
-    <string name="msg_simply_send_needs_location_permission_to">"只有管理可信网络时才需要定位授权。简传在本机使用网络名称，不读取坐标。请允许精确位置并打开系统定位。"</string>
+    <string name="msg_simply_send_needs_location_permission_to">"读取当前 Wi-Fi 名称需要精确位置权限并开启系统定位。简传不读取坐标。你也可以手动管理可信列表。"</string>
     <string name="msg_cancel">"取消"</string>
     <string name="msg_continue">"继续"</string>
     <string name="msg_cannot_read_the_wi_fi_name">"无法读取当前 Wi-Fi，请检查系统定位。"</string>
     <string name="msg_current_wi_fi">"当前网络   "</string>
-    <string name="msg_select_only_your_own_networks_different">"仅勾选自己的网络。名称相同的 Wi-Fi 无法区分，保持配对验证。"</string>
+    <string name="msg_select_only_your_own_networks_different">"同名 Wi-Fi 无法区分，请保留配对验证。"</string>
     <string name="msg_share_only_on_trusted_wi_fi">"仅允许在可信 Wi-Fi 开启共享"</string>
     <string name="msg_start_sharing_on_trusted_wi_fi">"打开简传时，在可信 Wi-Fi 自动共享"</string>
     <string name="msg_auto_start_is_checked_when_you">"自动开启只在应用进入前台时检查。切换网络会停止共享。"</string>
@@ -55,8 +55,8 @@
     <string name="msg_my_device">"我的设备"</string>
     <string name="msg_local_name_e_g_jc_jc">"局域网名称 · 例 jc → jc.local"</string>
     <string name="msg_port_1024_65535">"端口 · 1024 – 65535"</string>
-    <string name="msg_xiaomi_phone">"小米手机"</string>
-    <string name="msg_tablet">"平板"</string>
+    <string name="random_name">"随机局域网名"</string>
+    <string name="random_port">"随机端口"</string>
     <string name="msg_appearance">"应用外观"</string>
     <string name="msg_follow_system">"跟随系统"</string>
     <string name="msg_light">"浅色"</string>
@@ -116,7 +116,7 @@
     <string name="msg_view_https_fingerprint">"查看 HTTPS 证书指纹"</string>
     <string name="msg_certificate_sha_256">"证书 SHA-256"</string>
     <string name="msg_share_files_over_wi_fi">"手机和电脑，轻松互传"</string>
-    <string name="msg_join_the_same_wi_fi_network">"连接同一 Wi-Fi，在电脑浏览器里浏览手机文件，拖入即可上传。"</string>
+    <string name="msg_join_the_same_wi_fi_network">"手机和电脑连上同一 Wi‑Fi，开启共享。\n电脑浏览器输入手机上的网址和配对码，\n即可浏览文件、拖放互传。"</string>
     <string name="msg_starting_2">"正在启动…"</string>
     <string name="msg_start_sharing">"开启共享"</string>
     <string name="msg_allow_access_to_all_files">"授权访问所有文件"</string>
@@ -151,7 +151,7 @@
     <string name="msg_only_the_selected_folder_and_its">"只共享当前选中的文件夹及子目录。也可以切换到全部共享存储。"</string>
     <string name="msg_https_is_on_verify_the_certificate">"HTTPS 已启用。请核对证书指纹后再配对。"</string>
     <string name="msg_http_is_unencrypted_use_only_on">"当前使用 HTTP 明文传输，仅限可信网络。可在共享设置中开启 HTTPS。"</string>
-    <string name="msg_simply_send_3_1_for_a">"简传 3.1.2   ·   若浏览器提示 502，请让代理绕过 .local 或使用数字地址。"</string>
+    <string name="msg_simply_send_3_1_for_a">"简传 3.1.3   ·   若浏览器提示 502，请让代理绕过 .local 或使用数字地址。"</string>
     <string name="msg_android_device">"安卓设备"</string>
     <string name="msg_local_file_sharing">"局域网共享"</string>
     <string name="msg_simply_send_sharing_all_accessible_storage">"简传 · 正在共享全部共享存储"</string>
@@ -185,5 +185,29 @@
     <string name="msg_language">"语言"</string>
     <string name="msg_system_language">"跟随系统"</string>
     <string name="msg_change_language">"切换语言"</string>
+    <string name="address_invalid">"请输入有效的局域网名称和端口"</string>
+    <string name="wifi_add">"手动添加"</string>
+    <string name="wifi_edit_title">"编辑可信 Wi-Fi"</string>
+    <string name="wifi_name">"Wi-Fi 名称"</string>
+    <string name="wifi_edit_hint">"请与实际名称保持一致，包括大小写和空格。这里只修改简传的可信列表。"</string>
+    <string name="wifi_done">"完成"</string>
+    <string name="wifi_invalid">"名称不能为空，且不能超过 32 字节"</string>
+    <string name="wifi_duplicate">"此 Wi-Fi 已在可信列表中"</string>
+    <string name="wifi_refresh">"重新读取"</string>
+    <string name="wifi_trusted">"已在可信列表中"</string>
+    <string name="wifi_trust">"信任当前 Wi-Fi"</string>
+    <string name="wifi_manage">"管理可信网络"</string>
+    <string name="wifi_empty">"暂无可信网络"</string>
+    <string name="wifi_edit">"编辑"</string>
+    <string name="wifi_delete">"删除"</string>
+    <string name="wifi_delete_title">"删除可信 Wi-Fi"</string>
+    <string name="wifi_delete_hint">"从简传的可信列表中删除「%1$s」？保存后生效，手机仍可正常连接该网络。"</string>
+    <string name="wifi_empty_hint">"列表为空时不会自动共享。如果开启了「仅允许在可信 Wi-Fi 开启共享」，手动共享也会被阻止。仍要保存吗？"</string>
+    <string name="history_open">"打开方式"</string>
+    <string name="history_no_viewer">"未能打开文件，请检查是否已安装支持此格式的应用。"</string>
+    <string name="history_pick_title">"请选择原文件"</string>
+    <string name="history_pick_hint">"这条记录没有保存文件位置。请在手机上选择「%1$s」，再选择打开方式。"</string>
+    <string name="history_pick">"选择文件"</string>
+    <string name="history_missing">"文件已移动、删除、变更或超出当前授权范围。请检查文件和共享设置。"</string>
 </resources>
 

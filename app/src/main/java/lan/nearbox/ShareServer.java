@@ -51,6 +51,7 @@ final class ShareServer implements Closeable {
         final Map<String,String> map=new ConcurrentHashMap<>();
         String get(String name){return map.getOrDefault(name,"");}
         void put(String name,String value){map.put(name,value);}
+        void saveHistory(String text,Storage fs,Entry file){put("history",text);}
         boolean commitBin(String name,String value){put(name,value);return true;}
         byte[] thumbnail(Storage fs,Entry e)throws IOException{return null;}
     }
@@ -330,11 +331,13 @@ final class ShareServer implements Closeable {
         lastIssue="";state.connected(peer());
         json(out,200,"{\"key\":"+quote(key)+",\"grant\":"+quote(grant)+"}");
     }
-    private synchronized void log(String verb,String name){
-        String old=state.get("history"),row=new java.text.SimpleDateFormat("MM-dd HH:mm",Locale.US).format(new Date())+"  "+verb+"  "+name;
+    private void log(String verb,String name){log(verb,name,null);}
+    private synchronized void clearHistory(){state.put("history","");}
+    private synchronized void log(String verb,String name,Entry file){
+        String old=state.get("history"),row=new java.text.SimpleDateFormat("MM-dd HH:mm",Locale.US).format(new Date())+"  "+verb+"  "+name.replace('\n',' ').replace('\r',' ');
         String[] lines=old.split("\n");StringBuilder b=new StringBuilder(row);
         for(int i=0;i<Math.min(99,lines.length);i++)if(!lines[i].isEmpty())b.append('\n').append(lines[i]);
-        state.put("history",b.toString());
+        state.saveHistory(b.toString(),fs,file);
     }
     private Entry lookup(String id)throws IOException{
         Entry e=seen.get(id);if(e==null)throw new IOException();return e;
@@ -496,18 +499,19 @@ final class ShareServer implements Closeable {
             if(!t.matches(hidden)||!fs.writable(p))throw new IOException();
             Entry actual=child(p,hidden.name);
             if(actual==null||!actual.id.equals(hidden.id))throw new IOException();
+            Entry restored=null;
             if(purge){
                 if(hidden.dir)guardNestedTrash(hidden,0);
                 fs.purge(hidden);
             }else{
                 if(!valid(name))throw new IOException();
                 if(child(p,name)!=null)throw new RestoreCollision();
-                fs.relocate(hidden,p,p,name);
+                restored=fs.relocate(hidden,p,p,name);
             }
             t.clean(fs,p,hidden);
             String remaining=(state.get(binKey())+"\n").replace(row+"\n","").trim();
             saveBin(remaining.isEmpty()?"":remaining+"\n");
-            log(purge?"清除":"还原",name);return;
+            log(purge?"清除":"还原",name,restored);return;
         }
         throw new IOException();
     }
@@ -570,11 +574,11 @@ final class ShareServer implements Closeable {
         Entry dest=op.equals("/rename")?p:lookup(target);
         if(!dest.dir||!fs.writable(dest)||dest.id.equals(e.id)||dest.id.startsWith(e.id+"/"))throw new IOException();
         c.dest=dest;
-        if(op.equals("/copy")){c.after=fs.stat(duplicate(e,dest,0));log("复制",e.name);return record(c,key);}
+        if(op.equals("/copy")){c.after=fs.stat(duplicate(e,dest,0));log("复制",c.after.name,c.after);return record(c,key);}
         if(!op.equals("/rename"))name=e.name;
         if(!valid(name)||child(dest,name)!=null)throw new IOException();
         c.after=fs.relocate(e,p,dest,name);invalidate(e);
-        log(op.equals("/rename")?"重命名":"移动",name);return record(c,key);
+        log(op.equals("/rename")?"重命名":"移动",c.after.name,c.after);return record(c,key);
     }
     private void discardPart(Part p){
         if(p.tmp!=null && p.actual==null)try{fs.discard(p.tmp);}catch(Exception ignored){}
@@ -624,7 +628,7 @@ final class ShareServer implements Closeable {
         Entry result;
         try{result=fs.relocate(tmp,p.dir,p.dir,dest);}
         catch(IOException ex){if(recycled!=null)restore(recycled,false);throw ex;}
-        p.actual=result.name;received.incrementAndGet();log("接收",p.actual);fs.complete(result);
+        p.actual=result.name;received.incrementAndGet();log("接收",p.actual,result);fs.complete(result);
     }
     private String chunk(String op,Entry dir,Map<String,String> h,String key,InputStream in,long len)throws IOException{
         String id=h.get("x-job");
@@ -667,7 +671,7 @@ final class ShareServer implements Closeable {
         z.closeEntry();
         if(e.dir)for(Entry c:fs.list(e))if(!internal(c.name))zip(c,path,z,depth+1);
     }
-    private static String mime(String name){
+    static String mime(String name){
         String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
         if(ext.matches("jpg|jpeg"))return "image/jpeg";
         if(ext.matches("png|gif|webp|avif|bmp"))return "image/"+ext;
@@ -782,7 +786,7 @@ final class ShareServer implements Closeable {
                 if(archives.putIfAbsent(key,arc)!=null){error(out,409,"已有压缩任务");return;}
                 try{
                     String result=arc.run(entry,chosen,op,decoded(h,"x-name"),decoded(h,"x-password").toCharArray(),pick);
-                    if(!"list".equals(op))log("extract".equals(op)?"解压":"压缩",decoded(h,"x-name"));
+                    if(!"list".equals(op))log("extract".equals(op)?"解压":"压缩",arc.savedEntry.name,arc.savedEntry);
                     json(out,200,result);
                 }finally{archives.remove(key);}
             }else if(path.equals("/archiveStatus")){
@@ -811,7 +815,7 @@ final class ShareServer implements Closeable {
             }else if(path.equals("/disconnect")){
                 running.remove(current.get());revoke(key);json(out,200,"{}");
             }else if(path.equals("/history")){
-                if("clear".equals(h.get("x-action")))state.put("history","");
+                if("clear".equals(h.get("x-action")))clearHistory();
                 json(out,200,"{\"text\":"+quote(state.get("history"))+"}");
             }else if(path.equals("/notes")){
                 if("clear".equals(h.get("x-action")))notes.clear();
@@ -869,7 +873,7 @@ final class ShareServer implements Closeable {
                     MessageDigest sum=MessageDigest.getInstance("SHA-256");
                     copy(file,new java.security.DigestOutputStream(counted(out),sum),entry.size);
                     receipts.put(job,Base64.getEncoder().encodeToString(sum.digest()));
-                    log("发送",entry.name);
+                    log("发送",entry.name,entry);
                 }
             } else if(path.equals("/list") && entry.dir){
                 json(out,200,listing(entry));
@@ -887,7 +891,7 @@ final class ShareServer implements Closeable {
                         ok=true;
                     } finally {if(!ok)fs.discard(created);}
                     received.incrementAndGet();
-                    fs.complete(created);
+                    log("接收",created.name,created);fs.complete(created);
                 }
                 parents.put(created.id,entry);
                 String undoId="";

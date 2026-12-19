@@ -62,8 +62,13 @@ final class PhoneState extends ShareServer.State {
     }
     @Override String get(String name){return prefs.getString(name,"");}
     @Override boolean commitBin(String name,String value){return prefs.edit().putString(name,value).commit();}
+    @Override void saveHistory(String text,ShareServer.Storage fs,ShareServer.Entry file){
+        String index=HistoryProvider.prepend(get(HistoryProvider.INDEX),text,fs,file);
+        prefs.edit().putString("history",text).putString(HistoryProvider.INDEX,index).apply();
+    }
     @Override void put(String name,String value){
         SharedPreferences.Editor editor=prefs.edit().putString(name,value);
+        if("history".equals(name))editor.remove(HistoryProvider.INDEX);
         if(name.startsWith("bin:"))editor.commit();else editor.apply();
     }
     @Override byte[] thumbnail(ShareServer.Storage fs,ShareServer.Entry file)throws IOException{

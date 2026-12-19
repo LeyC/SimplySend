@@ -59,7 +59,7 @@ public class PanelTest {
             rounded.addRoundRect(0,0,width,ph,h.dp(26),h.dp(26),android.graphics.Path.Direction.CW);c.clipPath(rounded);
             p.jumpDrawablesToCurrentState();p.draw(c);
         }
-        try(OutputStream out=new FileOutputStream("ui312-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
+        try(OutputStream out=new FileOutputStream("ui313-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
         b.recycle();
     }
     private SharedPreferences prepare(boolean night){
@@ -88,7 +88,7 @@ public class PanelTest {
     @Test public void previewDark()throws Exception{preview(true,false);}
     @Test @Config(qualifiers="en-rUS-w360dp-h740dp-normal-long-port-xhdpi") public void englishSmall()throws Exception{preview(true,true);}
     private void preview(boolean night,boolean en)throws Exception{
-        prepare(night);
+        prepare(night).edit().putStringSet("nets",new HashSet<>(Arrays.asList("Home_5G","Studio"))).commit();
         String key=en?"en-":night?"dark-":"light-";
         try(var ctl=Robolectric.buildActivity(Home.class).setup()){
             Home h=ctl.get();View page=home(h);samples(h);
@@ -111,6 +111,7 @@ public class PanelTest {
                 if(i==2)text(panel,"224.0 MB");
                 dialog().dismiss();
             }
+            click(page,h.getString(R.string.msg_trusted_wi_fi));shot(h,key+"wifi",true);dialog().dismiss();
             ctl.pause();
             try(ShareServer s=new ShareServer(java.net.InetAddress.getByName("127.0.0.1"),8,new Fixture(),new HashMap<>())){
                 LanService.active=s;s.alias="jc.local:8787";s.devices.put("demo","192.168.1.12");
@@ -175,6 +176,152 @@ public class PanelTest {
             }finally{LanService.active=null;}
         }
     }
+    private static EditText inputField(View v){
+        if(v instanceof EditText)return (EditText)v;
+        if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){
+            EditText field=inputField(((ViewGroup)v).getChildAt(i));
+            if(field!=null)return field;
+        }
+        return null;
+    }
+    private static View footer(View root){
+        ViewGroup group=(ViewGroup)root;
+        return group.getChildAt(group.getChildCount()-1);
+    }
+    @Test public void manageNetworksWithoutLocation(){
+        SharedPreferences p=prepare(false);
+        p.edit().putStringSet("nets",new HashSet<>(Arrays.asList("Garden","Office"))).putBoolean("restrict",true).commit();
+        try(var ctl=Robolectric.buildActivity(Home.class).setup()){
+            Home h=ctl.get();View page=home(h);
+            click(page,"可信 Wi-Fi");View manager=root(dialog());
+            text(manager,"读取 Wi-Fi 名称");click(manager,"编辑");
+            Dialog edit=dialog();View form=root(edit);EditText field=inputField(form);
+            assertEquals("Garden",field.getText().toString());
+            field.setText("Office");click(form,"完成");text(form,"已在可信列表中");assertTrue(edit.isShowing());
+            field.setText("   ");click(form,"完成");text(form,"名称不能为空");assertTrue(edit.isShowing());
+            field.setText("Garden_5G");click(form,"完成");text(manager,"Garden_5G");
+            click(manager,"取消");assertTrue(p.getStringSet("nets",null).contains("Garden"));
+            click(page,"可信 Wi-Fi");manager=root(dialog());
+            click(manager,"编辑");form=root(dialog());inputField(form).setText("Studio");click(form,"完成");
+            click(manager,"删除");click(footer(root(dialog())),"取消");text(manager,"Office");
+            click(manager,"删除");click(footer(root(dialog())),"删除");assertNull(find(manager,"Office"));
+            click(manager,"保存");assertEquals(Collections.singleton("Studio"),p.getStringSet("nets",null));
+            click(page,"可信 Wi-Fi");manager=root(dialog());
+            click(manager,"删除");click(footer(root(dialog())),"删除");click(manager,"保存");
+            click(footer(root(dialog())),"保存");
+            assertTrue(p.getStringSet("nets",null).isEmpty());assertTrue(p.getBoolean("restrict",false));
+            assertFalse(LanService.trusted(h,p));
+            click(page,"可信 Wi-Fi");manager=root(dialog());click(manager,"手动添加");
+            form=root(dialog());inputField(form).setText("工作室");click(form,"完成");click(manager,"保存");
+            assertEquals(Collections.singleton("工作室"),p.getStringSet("nets",null));
+        }
+    }
+    @Test public void legacyHistoryRequiresExplicitSelection(){
+        prepare(false);
+        try(var ctl=Robolectric.buildActivity(Home.class).setup()){
+            Home h=ctl.get();samples(h);click(home(h),"传输记录");click(root(dialog()),"旅行短片.mp4");
+            View pick=root(dialog());text(pick,"请选择原文件");click(footer(pick),"选择文件");
+            Intent choose=Shadows.shadowOf(h).getNextStartedActivity();
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT,choose.getAction());
+            assertTrue(choose.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY,false));
+            h.onActivityResult(42,android.app.Activity.RESULT_CANCELED,null);
+            assertNull(Shadows.shadowOf(h).getNextStartedActivity());
+        }
+    }
+    public static class DocumentStore extends ContentProvider {
+        File file;
+        final String id="primary:Documents/paper.pdf";
+        @Override public boolean onCreate(){return true;}
+        @Override public android.database.Cursor query(android.net.Uri uri,String[] columns,String sel,String[] args,String order){
+            android.database.MatrixCursor cursor=new android.database.MatrixCursor(columns);
+            if(file.exists()&&id.equals(android.provider.DocumentsContract.getDocumentId(uri)))
+                cursor.addRow(new Object[]{id,file.getName(),"application/pdf",file.length(),file.lastModified()});
+            return cursor;
+        }
+        @Override public String getType(android.net.Uri uri){return "application/pdf";}
+        @Override public android.os.ParcelFileDescriptor openFile(android.net.Uri uri,String mode)throws FileNotFoundException{
+            assertEquals("r",mode);assertEquals(id,android.provider.DocumentsContract.getDocumentId(uri));
+            return android.os.ParcelFileDescriptor.open(file,android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+        @Override public android.net.Uri insert(android.net.Uri uri,ContentValues v){throw new UnsupportedOperationException();}
+        @Override public int update(android.net.Uri uri,ContentValues v,String s,String[] a){throw new UnsupportedOperationException();}
+        @Override public int delete(android.net.Uri uri,String s,String[] a){throw new UnsupportedOperationException();}
+    }
+    @Test public void singleFolderHistoryAndRevocation()throws Exception{
+        SharedPreferences p=prepare(false);
+        try(var ctl=Robolectric.buildActivity(Home.class).setup()){
+            Home h=ctl.get();PhoneState st=new PhoneState(h);
+            DocumentStore docs=Robolectric.setupContentProvider(DocumentStore.class,PhoneFiles.LOCAL);
+            docs.file=new File(h.getCacheDir(),"paper.pdf");
+            try(OutputStream out=new FileOutputStream(docs.file)){out.write(57);}
+            var fs=new PhoneFiles(h,android.net.Uri.parse(p.getString("tree","")));
+            ShareServer.Entry e=fs.stat(new ShareServer.Entry(docs.id,"",false,0,0));
+            String row="12-18 14:00  发送  paper.pdf";
+            st.saveHistory(row,fs,e);
+            var uri=HistoryProvider.link(HistoryProvider.parse(st.get(HistoryProvider.INDEX)).getJSONObject(0),row);
+            assertNotNull(uri);assertEquals("application/pdf",HistoryProvider.validate(h,uri));
+            HistoryProvider provider=Robolectric.setupContentProvider(HistoryProvider.class,"lan.nearbox.history");
+            try(var in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(provider.openFile(uri,"r"))){assertEquals(57,in.read());}
+            try{provider.openFile(uri.buildUpon().appendPath("other").build(),"r");fail("unexpected path");}
+            catch(FileNotFoundException expected){}
+            p.edit().putString("tree","").commit();
+            try{provider.openFile(uri,"r");fail("tree no longer selected");}
+            catch(FileNotFoundException expected){}
+        }
+    }
+    @Implements(android.os.Environment.class)
+    public static class StorageAccess extends org.robolectric.shadows.ShadowEnvironment {
+        @Implementation public static boolean isExternalStorageManager(){return true;}
+    }
+    @Test @Config(shadows=StorageAccess.class) public void fileHistoryChooserAndReadGrant()throws Exception{
+        SharedPreferences p=prepare(false);p.edit().putBoolean(LanService.ALL,true).commit();
+        try(var ctl=Robolectric.buildActivity(Home.class).setup()){
+            Home h=ctl.get();
+            var volume=new org.robolectric.shadows.StorageVolumeBuilder("primary",h.getCacheDir(),
+                "Internal",android.os.Process.myUserHandle(),"mounted").setIsPrimary(true).setIsEmulated(true).build();
+            Shadows.shadowOf(h.getSystemService(android.os.storage.StorageManager.class)).addStorageVolume(volume);
+            DiskFiles fs=AllStorage.open(h);PhoneState st=new PhoneState(h);
+            ShareServer.Entry a=fs.create(fs.root(),"a",true),b=fs.create(fs.root(),"b",true);
+            ShareServer.Entry first=fs.create(a,"report.pdf",false),other=fs.create(b,"report.pdf",false);
+            try(OutputStream out=fs.write(first)){out.write(12);}
+            try(OutputStream out=fs.write(other)){out.write(34);}
+            String row="12-18 14:00  接收  report.pdf";
+            st.saveHistory(row,fs,first);st.saveHistory(row+"\n"+row,fs,other);
+            assertFalse(st.get("history").contains(h.getCacheDir().getName()));
+            var data=HistoryProvider.parse(st.get(HistoryProvider.INDEX));
+            var old=HistoryProvider.link(data.getJSONObject(1),row);
+            var uri=HistoryProvider.link(data.getJSONObject(0),row);
+            assertNotEquals(old,uri);assertFalse(uri.toString().contains(first.id));
+            HistoryProvider provider=Robolectric.setupContentProvider(HistoryProvider.class,"lan.nearbox.history");
+            try(android.database.Cursor c=provider.query(uri,null,null,null,null)){
+                assertTrue(c.moveToFirst());assertEquals("report.pdf",c.getString(0));assertEquals(1,c.getLong(1));
+            }
+            assertEquals("application/pdf",HistoryProvider.validate(h,uri));
+            try(var in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(provider.openFile(old,"r"))){assertEquals(12,in.read());}
+            try(var in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(provider.openFile(uri,"r"))){assertEquals(34,in.read());}
+            try{provider.openFile(uri,"rw");fail("must be read only");}catch(FileNotFoundException expected){}
+            click(home(h),"传输记录");click(root(dialog()),"report.pdf");
+            Intent chosen=null;
+            for(int i=0;i<150&&chosen==null;i++){
+                Thread.sleep(12);Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+                chosen=Shadows.shadowOf(h).getNextStartedActivity();
+            }
+            assertNotNull(chosen);assertEquals(Intent.ACTION_CHOOSER,chosen.getAction());
+            Intent view=chosen.getParcelableExtra(Intent.EXTRA_INTENT);
+            assertEquals(Intent.ACTION_VIEW,view.getAction());assertEquals(uri,view.getData());assertEquals("application/pdf",view.getType());
+            assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION,view.getFlags());
+            assertEquals(uri,view.getClipData().getItemAt(0).getUri());
+            try(OutputStream out=fs.write(other)){out.write(new byte[]{2,3});}
+            try{provider.openFile(uri,"r");fail("changed");}catch(FileNotFoundException expected){}
+            p.edit().putBoolean(LanService.ALL,false).commit();
+            try{provider.openFile(old,"r");fail("scope changed");}catch(FileNotFoundException expected){}
+            p.edit().putBoolean(LanService.ALL,true).commit();
+            fs.discard(first);
+            try{provider.openFile(old,"r");fail("deleted");}catch(FileNotFoundException expected){}
+            st.put("history","");assertEquals("",st.get(HistoryProvider.INDEX));
+            assertNull(provider.getType(old));
+        }
+    }
     @Test public void saveCancelAndValidate(){
         SharedPreferences prefs=prepare(false);
         try(var ctl=Robolectric.buildActivity(Home.class).setup()){
@@ -187,12 +334,20 @@ public class PanelTest {
             EditText port=(EditText)text(box,"8787");
             port.setText("80");click(box,"保存");assertTrue(settings.isShowing());
             text(box,"端口范围");assertEquals(8787,prefs.getInt("port",0));
-            click(box,"平板");click(box,"只读共享");click(box,"回收站清理");
+            ViewGroup form=(ViewGroup)port.getParent();
+            EditText local=(EditText)form.getChildAt(form.indexOfChild(port)-3);
+            click(box,"随机局域网名");String candidate=local.getText().toString();
+            assertTrue(candidate.matches("jc[a-z2-9]{3}"));assertEquals("80",port.getText().toString());
+            click(box,"随机端口");int savedPort=Integer.parseInt(port.getText().toString());
+            assertTrue(savedPort>=9000&&savedPort<10000);assertEquals(candidate,local.getText().toString());
+            text(box,"http://"+candidate+".local:"+savedPort);click(box,"使用 HTTPS");
+            text(box,"https://"+candidate+".local:"+savedPort);assertEquals("jc",prefs.getString("label",""));
+            click(box,"只读共享");click(box,"回收站清理");
             click(root(dialog()),"超过 7 天");click(box,"保存");
             click(root(dialog()),"取消");assertTrue(settings.isShowing());
             assertEquals(0,prefs.getInt("retention",0));click(box,"保存");click(root(dialog()),"确认");
             assertFalse(settings.isShowing());assertEquals(7,prefs.getInt("retention",0));
-            assertEquals(8888,prefs.getInt("port",0));assertTrue(prefs.getBoolean("readonly",false));
+            assertEquals(candidate,prefs.getString("label",""));assertEquals(savedPort,prefs.getInt("port",0));assertTrue(prefs.getBoolean("readonly",false));
             click(page,"传输记录");text(root(dialog()),"暂无记录");dialog().dismiss();
             click(page,"流量统计");text(root(dialog()),"暂无流量");dialog().dismiss();
         }

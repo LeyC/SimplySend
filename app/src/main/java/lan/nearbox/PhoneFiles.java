@@ -21,7 +21,8 @@ final class PhoneFiles implements ShareServer.Storage {
         if(!LOCAL.equals(tree.getAuthority()))throw new IllegalArgumentException();
         cr=ctx.getContentResolver();this.tree=tree;base=DocumentsContract.getTreeDocumentId(tree);
     }
-    private Uri uri(String id) throws IOException {
+    String sourceTree(){return tree.toString();}
+    Uri uri(String id) throws IOException {
         if(!id.equals(base) && !id.startsWith(base+(base.endsWith(":")?"":"/")))throw new IOException();
         return DocumentsContract.buildDocumentUriUsingTree(tree,id);
     }

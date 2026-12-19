@@ -7,7 +7,7 @@
     <string name="ui_total">All time</string>
     <string name="ui_empty_history">Transfer and file events will appear here.</string>
     <string name="ui_empty_traffic">Usage will appear after your first transfer.</string>
-    <string name="ui_history_hint">Up to 100 recent transfers and file operations</string>
+    <string name="ui_history_hint">Tap a row with an arrow to choose an app. Up to 100 recent items.</string>
     <string name="ui_no_device">No computers are paired.</string>
     <string name="ui_notes">Shared text</string>
     <string name="ui_notes_copy">Tap a message to copy it.</string>

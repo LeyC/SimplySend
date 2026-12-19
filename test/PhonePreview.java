@@ -33,7 +33,7 @@ public class PhonePreview {
   var context=RuntimeEnvironment.getApplication();
   var prefs=context.getSharedPreferences("local",0);
   var tree=android.provider.DocumentsContract.buildTreeDocumentUri(PhoneFiles.LOCAL,"primary:Documents/Transfer");
-  prefs.edit().putString("tree",tree.toString()).putString("label","pad").putInt("port",8888).putString("device",en?"Lenovo Yoga Pad Pro":"联想 Yoga Pad Pro").commit();
+  prefs.edit().putString("tree",tree.toString()).putString("label","pad").putInt("port",8888).putString("device",en?"Android tablet":"安卓平板").commit();
   try(ShareServer s=new ShareServer(java.net.InetAddress.getByName("127.0.0.1"),8,new Fixture(),new HashMap<>())){
    LanService.active=s;s.alias="pad.local:8888";s.label="pad";s.devices.put("test","192.168.31.10");s.received.set(32);
    s.rates="接收 18.6 MB/s   ·   发送 6.2 MB/s";
@@ -49,7 +49,7 @@ public class PhonePreview {
       ScrollView root=(ScrollView)((ViewGroup)home.findViewById(android.R.id.content)).getChildAt(0);
       View page=root.getChildAt(0);
       // Demo identifiers, never use real addresses, credentials or private file data.
-      AndroidTest.find(page,"http://127.0.0.1").setText((en?"Backup  ":"备用  ")+"http://192.168.31.191:8888");
+      AndroidTest.find(page,"http://127.0.0.1").setText((en?"Backup  ":"备用  ")+"http://192.168.1.20:8888");
       AndroidTest.find(page,s.code.substring(0,3)+" "+s.code.substring(3)).setText("736 215");
       int w=840;
       page.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));

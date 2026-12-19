@@ -13,19 +13,12 @@ import android.view.*;
 import android.widget.*;
 import static lan.nearbox.LanService.*;
 
-public final class Home extends Activity {
+public final class Home extends SheetHost {
     @Override protected void attachBaseContext(Context base){super.attachBaseContext(Lang.localized(base));}
     private void languageMenu(){
         String[] labels={getString(R.string.msg_system_language),"简体中文","English"};
-        new AlertDialog.Builder(this).setTitle(getString(R.string.msg_language))
-            .setSingleChoiceItems(labels,Lang.mode(this),(d,n)->{
-                d.dismiss();
-                Lang.choose(this,n);
-            }).setNegativeButton(R.string.msg_cancel,null).show();
+        pick(R.string.msg_language,R.drawable.ui_language,labels,Lang.mode(this),n->Lang.choose(this,n));
     }
-
-    private int INK=0xff172742,GREY=0xff566883,card=Color.WHITE,back=0xfff2f6fd;
-    private static final int BLUE=0xff285be8,WHITE=Color.WHITE;
     private LinearLayout page;
     private SharedPreferences prefs;
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -33,70 +26,89 @@ public final class Home extends Activity {
     private TextView flow,totals;
     private TrafficChart chart;
     private PhoneState stats;
-    private boolean night,autoChecked;
+    private boolean autoChecked;
     private int lastSample;
-    private LinearLayout pairRow(LinearLayout parent,int top){
-        LinearLayout row=panel(parent,top,0);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);return row;
-    }
     private void cell(LinearLayout row,String text,int bg,int fg,View.OnClickListener click){
-        TextView t=label(row,text,15,fg,0,true);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
-        if(row.getChildCount()>1)lp.leftMargin=dp(10);
-        t.setLayoutParams(lp);t.setMinHeight(dp(49));t.setPadding(dp(4),dp(6),dp(4),dp(6));t.setBackground(shape(bg,15));t.setGravity(Gravity.CENTER);t.setOnClickListener(click);
+        action(row,text,bg,fg,click);
     }
-    private CheckBox option(LinearLayout box,String k,String title,boolean def){
-        CheckBox v=add(box,new CheckBox(this),-1,-2,8);v.setText(title);v.setChecked(prefs.getBoolean(k,def));return v;
+    private Switch option(LinearLayout box,String k,int title,boolean def){
+        return toggle(box,getString(title),prefs.getBoolean(k,def));
     }
-    private Spinner choices(LinearLayout box,String[] labels,int index){
-        Spinner s=add(box,new Spinner(this),-1,dp(44),4);
-        s.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));s.setSelection(index);return s;
+    private void detail(LinearLayout p,String key,String value){
+        if(p.getChildCount()>0)divider(p);
+        LinearLayout row=strip(p,0);
+        TextView title=label(row,key.trim(),14,GREY,0,false);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,.62f));
+        TextView info=stretch(label(row,value,14,INK,0,true),8);
+        info.setGravity(Gravity.END);info.setTextIsSelectable(true);
     }
     private void diagnostic(){
         ShareServer s=active;
-        String net=ssid(this);
-        String label=prefs.getString("label","jc"),msg=getString(R.string.msg_device)+device(prefs)+"\nWi-Fi    "+(net.isEmpty()?getString(R.string.msg_unavailable_or_permission_denied):net)+"\n";
+        String net=ssid(this),local=prefs.getString("label","jc");
+        Sheet sheet=new Sheet(R.string.msg_diagnostics,R.drawable.ui_wifi);
+        LinearLayout box=sheet.group();
+        detail(box,getString(R.string.msg_device),device(prefs));
+        detail(box,"Wi-Fi",net.isEmpty()?getString(R.string.msg_unavailable_or_permission_denied):net);
         android.net.ConnectivityManager cm=getSystemService(android.net.ConnectivityManager.class);
         boolean wifi=false;
         for(android.net.Network n:cm.getAllNetworks()){
             android.net.NetworkCapabilities cap=cm.getNetworkCapabilities(n);
             if(cap!=null&&cap.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI))wifi=true;
         }
-        msg+=getString(R.string.msg_network)+(wifi?getString(R.string.msg_connected_to_wi_fi):getString(R.string.msg_no_wi_fi_detected))+"\n";
-        msg+=getString(R.string.msg_trusted_networks_only)+(!prefs.getBoolean("restrict",false)?getString(R.string.msg_off):trusted(this,prefs)?getString(R.string.msg_allowed):getString(R.string.msg_blocked))+"\n";
-        if(s==null)msg+=getString(R.string.msg_service_off_default_address)+label+".local:"+prefs.getInt("port",8787);
-        else{
-            msg+=getString(R.string.msg_service)+(s.listening()?getString(R.string.msg_listening):getString(R.string.msg_stopped))+getString(R.string.msg_access)+(s.readOnly?getString(R.string.msg_read_only):getString(R.string.msg_read_and_write))+getString(R.string.msg_ip_address)+s.scheme+s.host+"\n";
-            msg+=getString(R.string.msg_local_name)+(s.alias.isEmpty()?getString(R.string.msg_not_advertised_yet_use_the_ip):s.alias);
-            if(!s.alias.isEmpty()&&!s.alias.startsWith(label+"."))msg+=getString(R.string.msg_a_name_conflict_was_detected_use);
-            if(s.port()!=prefs.getInt("port",8787))msg+=getString(R.string.msg_the_default_port_is_in_use);
-            if(!s.lastIssue.isEmpty())msg+=getString(R.string.msg_last_issue)+getString(R.string.msg_incorrect_pairing_code_or_too_many);
+        detail(box,getString(R.string.msg_network),getString(wifi?R.string.msg_connected_to_wi_fi:R.string.msg_no_wi_fi_detected));
+        detail(box,getString(R.string.msg_trusted_networks_only),getString(!prefs.getBoolean("restrict",false)?R.string.msg_off:trusted(this,prefs)?R.string.msg_allowed:R.string.msg_blocked));
+        box=sheet.group();
+        if(s==null){
+            detail(box,getString(R.string.msg_service),getString(R.string.msg_off));
+            detail(box,getString(R.string.msg_local_name),local+".local:"+prefs.getInt("port",8787));
+        }else{
+            detail(box,getString(R.string.msg_service),getString(s.listening()?R.string.msg_listening:R.string.msg_stopped));
+            detail(box,getString(R.string.msg_access),getString(s.readOnly?R.string.msg_read_only:R.string.msg_read_and_write));
+            detail(box,getString(R.string.msg_ip_address),s.scheme+s.host);
+            detail(box,getString(R.string.msg_local_name),s.alias.isEmpty()?getString(R.string.msg_not_advertised_yet_use_the_ip):s.alias);
+            if(!s.alias.isEmpty()&&!s.alias.startsWith(local+"."))sheet.hint(getString(R.string.msg_a_name_conflict_was_detected_use).trim());
+            if(s.port()!=prefs.getInt("port",8787))sheet.hint(getString(R.string.msg_the_default_port_is_in_use).trim());
+            if(!s.lastIssue.isEmpty())sheet.hint(getString(R.string.msg_last_issue).trim()+"  "+getString(R.string.msg_incorrect_pairing_code_or_too_many));
         }
-        if(!message.isEmpty())msg+="\n"+message;
-        showText(getString(R.string.msg_diagnostics),msg+getString(R.string.msg_if_the_ip_address_works_but));
+        if(!message.isEmpty())sheet.hint(message);
+        sheet.hint(getString(R.string.msg_if_the_ip_address_works_but).trim());sheet.show();
     }
     private void networks(){
         if(!prefs.getBoolean("restrict",false)&&!prefs.getBoolean("auto",false)&&checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
-            new AlertDialog.Builder(this).setTitle(getString(R.string.msg_read_wi_fi_name)).setMessage(getString(R.string.msg_simply_send_needs_location_permission_to)).setNegativeButton(getString(R.string.msg_cancel),null).setPositiveButton(getString(R.string.msg_continue),(d,n)->requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,android.Manifest.permission.ACCESS_FINE_LOCATION},18)).show();
+            confirm(R.string.msg_read_wi_fi_name,getString(R.string.msg_simply_send_needs_location_permission_to),R.string.msg_cancel,R.string.msg_continue,false,
+                ()->requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,android.Manifest.permission.ACCESS_FINE_LOCATION},18));
             return;
         }
         String name=ssid(this);
         java.util.Set<String> nets=new java.util.LinkedHashSet<>(prefs.getStringSet("nets",java.util.Collections.emptySet()));
-        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(22),dp(12),dp(22),dp(12));
-        label(box,name.isEmpty()?getString(R.string.msg_cannot_read_the_wi_fi_name):getString(R.string.msg_current_wi_fi)+name,15,INK,0,true);
-        label(box,getString(R.string.msg_select_only_your_own_networks_different),13,GREY,8,false);
+        Sheet sheet=new Sheet(R.string.msg_trusted_wi_fi,R.drawable.ui_wifi);
+        sheet.hint(name.isEmpty()?getString(R.string.msg_cannot_read_the_wi_fi_name):getString(R.string.msg_current_wi_fi)+name);
         java.util.Set<String> list=new java.util.LinkedHashSet<>(nets);if(!name.isEmpty())list.add(name);
-        for(String n:list){
-            CheckBox cb=add(box,new CheckBox(this),-1,-2,6);cb.setText(n);cb.setChecked(nets.contains(n));
-            cb.setOnCheckedChangeListener((b,on)->{if(on)nets.add(n);else nets.remove(n);});
+        if(!list.isEmpty()){
+            LinearLayout wifi=sheet.group();
+            for(String n:list){
+                if(wifi.getChildCount()>0)divider(wifi);
+                Switch cb=toggle(wifi,n,nets.contains(n));
+                cb.setOnCheckedChangeListener((b,on)->{if(on)nets.add(n);else nets.remove(n);});
+            }
         }
-        CheckBox strict=option(box,"restrict",getString(R.string.msg_share_only_on_trusted_wi_fi),false);
-        CheckBox auto=option(box,"auto",getString(R.string.msg_start_sharing_on_trusted_wi_fi),false);
-        label(box,getString(R.string.msg_auto_start_is_checked_when_you),13,GREY,8,false);
-        ScrollView scroll=new ScrollView(this);scroll.addView(box);
-        new AlertDialog.Builder(this).setTitle(getString(R.string.msg_trusted_wi_fi)).setView(scroll).setPositiveButton(getString(R.string.msg_save),(d,i)->{
-            if(nets.isEmpty()&&(strict.isChecked()||auto.isChecked())){Toast.makeText(this,getString(R.string.msg_select_a_network_first),Toast.LENGTH_LONG).show();return;}
+        sheet.hint(getString(R.string.msg_select_only_your_own_networks_different));
+        LinearLayout box=sheet.group();
+        Switch strict=option(box,"restrict",R.string.msg_share_only_on_trusted_wi_fi,false);
+        divider(box);
+        Switch auto=option(box,"auto",R.string.msg_start_sharing_on_trusted_wi_fi,false);
+        sheet.hint(getString(R.string.msg_auto_start_is_checked_when_you));
+        TextView error=sheet.hint("");error.setTextColor(danger());error.setVisibility(View.GONE);
+        sheet.cancel(R.string.msg_cancel);
+        sheet.submit(R.string.msg_save,false,()->{
+            if(nets.isEmpty()&&(strict.isChecked()||auto.isChecked())){
+                error.setText(R.string.msg_select_a_network_first);error.setVisibility(View.VISIBLE);
+                error.post(()->sheet.scroll.fullScroll(View.FOCUS_DOWN));return;
+            }
             prefs.edit().putStringSet("nets",nets).putBoolean("restrict",strict.isChecked()).putBoolean("auto",auto.isChecked()).apply();
-        }).setNegativeButton(getString(R.string.msg_cancel),null).show();
+            sheet.dismiss();
+        });
+        sheet.show();
     }
     private void settingsFile(boolean save){
         Intent i=new Intent(save?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);
@@ -106,28 +118,10 @@ public final class Home extends Activity {
     private final Runnable ticker=new Runnable(){
         public void run(){render();ui.postDelayed(this,600);}
     };
-    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private GradientDrawable shape(int color,int radius){
-        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;
-    }
-    private <T extends View>T add(LinearLayout parent,T v,int width,int height,int margin){
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(width,height);lp.topMargin=dp(margin);
-        parent.addView(v,lp);return v;
-    }
-    private LinearLayout panel(LinearLayout parent,int top,int pad){
-        LinearLayout l=add(parent,new LinearLayout(this),-1,-2,top);
-        l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(pad),dp(pad),dp(pad),dp(pad));return l;
-    }
-    private TextView label(LinearLayout parent,String s,int size,int color,int margin,boolean bold){
-        TextView t=add(parent,new TextView(this),-1,-2,margin);
-        t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setIncludeFontPadding(false);
-        t.setLineSpacing(dp(3),1);if(bold)t.setTypeface(Typeface.DEFAULT_BOLD);return t;
-    }
     private void button(LinearLayout p,String title,int bg,int fg,View.OnClickListener click){
         TextView b=label(p,title,16,fg,16,true);
-        b.setGravity(Gravity.CENTER);b.setMinHeight(dp(54));b.setBackground(shape(bg,16));
-        b.setOnClickListener(click);b.setFocusable(true);
-        b.setOnTouchListener((v,e)->{v.setAlpha(e.getAction()==MotionEvent.ACTION_DOWN?.72f:1f);return false;});
+        b.setGravity(Gravity.CENTER);b.setMinHeight(dp(54));b.setPadding(dp(10),dp(8),dp(10),dp(8));
+        press(b,bg,16,click);
     }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
@@ -194,9 +188,9 @@ public final class Home extends Activity {
         if((req==40||req==41)&&result==RESULT_OK&&data!=null&&data.getData()!=null){
             Uri file=data.getData();
             if(req==41){
-                new AlertDialog.Builder(this).setTitle(getString(R.string.msg_import_simply_send_settings)).setMessage(getString(R.string.msg_only_use_your_own_export_this)).setPositiveButton(getString(R.string.msg_import),(d,w)->{
+                confirm(R.string.msg_import_simply_send_settings,getString(R.string.msg_only_use_your_own_export_this),R.string.msg_cancel,R.string.msg_import,false,()->{
                     try{SettingsFile.load(this,file,prefs);message=getString(R.string.msg_settings_imported);recreate();}catch(Exception e){message=getString(R.string.msg_invalid_settings_file);render();}
-                }).setNegativeButton(getString(R.string.msg_cancel),null).show();
+                });
             }else try{SettingsFile.save(this,file,prefs);message=getString(R.string.msg_settings_exported);}catch(Exception e){message=getString(R.string.msg_export_failed);}
             return;
         }
@@ -236,88 +230,206 @@ public final class Home extends Activity {
         if(request==8)begin();
         if(request==18){if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED)networks();else Toast.makeText(this,getString(R.string.msg_precise_location_is_required_to_read),Toast.LENGTH_LONG).show();}
     }
-    private EditText input(LinearLayout group,String hint,String value){
-        EditText t=add(group,new EditText(this),-1,-2,6);t.setSingleLine(true);t.setHint(hint);t.setText(value);return t;
-    }
     private void settings(){
-        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(22),dp(10),dp(22),dp(16));
-        int ink=INK;
-        label(box,getString(R.string.msg_device_display_name),13,ink,4,false);
-        EditText nickname=input(box,getString(R.string.msg_my_device),device(prefs));
-        label(box,getString(R.string.msg_local_name_e_g_jc_jc),13,ink,4,false);
-        EditText name=input(box,"jc",prefs.getString("label","jc"));
-        label(box,getString(R.string.msg_port_1024_65535),13,ink,10,false);
-        EditText port=input(box,"8787",""+prefs.getInt("port",8787));port.setInputType(2);
-        LinearLayout samples=pairRow(box,6);
-        cell(samples,getString(R.string.msg_xiaomi_phone),0xffe9efff,BLUE,v->{name.setText("mi");port.setText("8787");});
-        cell(samples,getString(R.string.msg_tablet),0xffe9efff,BLUE,v->{name.setText("pad");port.setText("8888");});
-        label(box,getString(R.string.msg_appearance),13,ink,12,false);
-        Spinner theme=choices(box,new String[]{getString(R.string.msg_follow_system),getString(R.string.msg_light),getString(R.string.msg_dark)},prefs.getInt("theme",0));
-        CheckBox ro=option(box,"readonly",getString(R.string.msg_read_only_browse_and_download),false);
-        CheckBox notify=option(box,"notify",getString(R.string.msg_notify_me_when_a_device_pairs),true);
-        label(box,getString(R.string.msg_empty_trash_when_read_write_sharing),13,ink,12,false);
-        int[] days={0,7,30,90};
-        Spinner retention=choices(box,new String[]{getString(R.string.msg_never_delete_automatically),getString(R.string.msg_delete_items_older_than_7_days),getString(R.string.msg_delete_items_older_than_30_days),getString(R.string.msg_delete_items_older_than_90_days)},0);
-        for(int i=0;i<4;i++)if(days[i]==prefs.getInt("retention",0))retention.setSelection(i);
-        label(box,getString(R.string.msg_stop_sharing_automatically),13,ink,10,false);
-        Spinner idle=add(box,new Spinner(this),-1,dp(48),2);
+        Sheet sheet=new Sheet(R.string.msg_sharing_settings,R.drawable.ui_sliders);
+        LinearLayout box=sheet.group();
+        EditText nickname=input(box,R.string.msg_device_display_name,getString(R.string.msg_my_device),device(prefs));
+        EditText name=input(box,R.string.msg_local_name_e_g_jc_jc,"jc",prefs.getString("label","jc"));
+        name.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        EditText port=input(box,R.string.msg_port_1024_65535,"8787",String.valueOf(prefs.getInt("port",8787)));
+        port.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        LinearLayout samples=pairRow(box,10);samples.setPadding(0,0,0,dp(5));
+        action(samples,getString(R.string.msg_xiaomi_phone),tint(),accent(),v->{name.setText("mi");port.setText("8787");});
+        action(samples,getString(R.string.msg_tablet),tint(),accent(),v->{name.setText("pad");port.setText("8888");});
+        LinearLayout options=sheet.group();
+        Choice theme=new Choice(options,R.string.msg_appearance,new String[]{getString(R.string.msg_follow_system),getString(R.string.msg_light),getString(R.string.msg_dark)},prefs.getInt("theme",0));
+        divider(options);
+        Switch ro=option(options,"readonly",R.string.msg_read_only_browse_and_download,false);
+        divider(options);
+        Switch notify=option(options,"notify",R.string.msg_notify_me_when_a_device_pairs,true);
+        divider(options);
+        Switch tls=option(options,"tls",R.string.msg_use_https_encryption,false);
+        sheet.hint(getString(R.string.msg_verify_the_sha_256_fingerprint_of));
+        LinearLayout timeout=sheet.group();
         int[] minutes={15,30,60,0};
-        idle.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,
-            new String[]{getString(R.string.msg_after_15_minutes_idle),getString(R.string.msg_after_30_minutes_idle),getString(R.string.msg_after_1_hour_idle),getString(R.string.msg_no_idle_timeout)}));
-        for(int i=0;i<4;i++)if(minutes[i]==prefs.getInt("idle",30))idle.setSelection(i);
-        CheckBox autoStop=add(box,new CheckBox(this),-1,-2,8);
-        autoStop.setText(getString(R.string.msg_stop_90_seconds_after_all_computers));
-        autoStop.setChecked(prefs.getBoolean("stopOnExit",false));
-        label(box,getString(R.string.msg_a_sleeping_browser_may_appear_disconnected),12,ink,3,false);
-        CheckBox tls=add(box,new CheckBox(this),-1,-2,10);tls.setText(getString(R.string.msg_use_https_encryption));tls.setChecked(prefs.getBoolean("tls",false));
-        label(box,getString(R.string.msg_verify_the_sha_256_fingerprint_of),13,ink,4,false);
-        ScrollView wrap=new ScrollView(this);wrap.addView(box);
-        AlertDialog d=new AlertDialog.Builder(this).setTitle(getString(R.string.msg_sharing_settings)).setView(wrap).setPositiveButton(getString(R.string.msg_save),null).setNegativeButton(getString(R.string.msg_cancel),null).show();
-        d.getButton(-1).setOnClickListener(v->{
-            String domain=name.getText().toString().trim().toLowerCase(java.util.Locale.US);
-            if(!domain.matches("[a-z][a-z0-9]{0,23}")){name.setError(getString(R.string.msg_start_with_a_letter_use_up));return;}
-            int n=0;try{n=Integer.parseInt(port.getText().toString());}catch(Exception ignored){}
-            if(n<1024||n>65535){port.setError(getString(R.string.msg_choose_a_port_from_1024_to));return;}
+        int selected=1;
+        for(int i=0;i<4;i++)if(minutes[i]==prefs.getInt("idle",30))selected=i;
+        Choice idle=new Choice(timeout,R.string.ui_stop_after,new String[]{getString(R.string.msg_after_15_minutes_idle),getString(R.string.msg_after_30_minutes_idle),getString(R.string.msg_after_1_hour_idle),getString(R.string.msg_no_idle_timeout)},selected);
+        divider(timeout);
+        Switch autoStop=option(timeout,"stopOnExit",R.string.msg_stop_90_seconds_after_all_computers,false);
+        sheet.hint(getString(R.string.msg_a_sleeping_browser_may_appear_disconnected));
+        int[] days={0,7,30,90};
+        selected=0;
+        for(int i=0;i<4;i++)if(days[i]==prefs.getInt("retention",0))selected=i;
+        Choice retention=new Choice(sheet.group(),R.string.ui_bin,new String[]{getString(R.string.msg_never_delete_automatically),getString(R.string.msg_delete_items_older_than_7_days),getString(R.string.msg_delete_items_older_than_30_days),getString(R.string.msg_delete_items_older_than_90_days)},selected);
+        sheet.hint(getString(R.string.msg_empty_trash_when_read_write_sharing));
+        sheet.cancel(R.string.msg_cancel);
+        sheet.submit(R.string.msg_save,false,()->{
             String model=nickname.getText().toString().trim();
-            if(model.length()<1||model.length()>40){nickname.setError(getString(R.string.msg_enter_1_to_40_characters));return;}
-            final int portValue=n;int expiry=days[retention.getSelectedItemPosition()],mode=theme.getSelectedItemPosition();
+            if(model.length()<1||model.length()>40){invalid(nickname,R.string.msg_enter_1_to_40_characters);return;}
+            String domain=name.getText().toString().trim().toLowerCase(java.util.Locale.US);
+            if(!domain.matches("[a-z][a-z0-9]{0,23}")){invalid(name,R.string.msg_start_with_a_letter_use_up);return;}
+            int n=0;try{n=Integer.parseInt(port.getText().toString());}catch(NumberFormatException ignored){}
+            if(n<1024||n>65535){invalid(port,R.string.msg_choose_a_port_from_1024_to);return;}
+            final int portValue=n;int expiry=days[retention.index],mode=theme.index;
             boolean changed=mode!=prefs.getInt("theme",0);
             Runnable save=()->{
-            prefs.edit().putString("device",model).putInt("retention",expiry).putInt("theme",mode)
-                .putBoolean("readonly",ro.isChecked()).putBoolean("notify",notify.isChecked()).putString("label",domain).putInt("port",portValue).putBoolean("tls",tls.isChecked())
-                .putInt("idle",minutes[idle.getSelectedItemPosition()]).putBoolean("stopOnExit",autoStop.isChecked()).apply();
-            d.dismiss();last="";if(changed)recreate();else render();
+                prefs.edit().putString("device",model).putInt("retention",expiry).putInt("theme",mode)
+                    .putBoolean("readonly",ro.isChecked()).putBoolean("notify",notify.isChecked()).putString("label",domain).putInt("port",portValue).putBoolean("tls",tls.isChecked())
+                    .putInt("idle",minutes[idle.index]).putBoolean("stopOnExit",autoStop.isChecked()).apply();
+                sheet.dismiss();last="";if(changed)recreate();else render();
             };
             if(expiry!=0&&expiry!=prefs.getInt("retention",0))
-                new AlertDialog.Builder(this).setTitle(getString(R.string.msg_enable_permanent_deletion)).setMessage(getString(R.string.msg_the_next_time_read_write_sharing)+expiry+getString(R.string.msg_days_will_be_permanently_deleted_this)).setNegativeButton(getString(R.string.msg_cancel),null).setPositiveButton(getString(R.string.msg_confirm),(dlg,w)->save.run()).show();
+                confirm(R.string.msg_enable_permanent_deletion,getString(R.string.msg_the_next_time_read_write_sharing)+expiry+getString(R.string.msg_days_will_be_permanently_deleted_this),R.string.msg_cancel,R.string.msg_confirm,true,save);
             else save.run();
         });
+        sheet.show();
     }
-    private void showText(String title,String text){
-        AlertDialog d=new AlertDialog.Builder(this).setTitle(title).setMessage(text.isEmpty()?getString(R.string.msg_no_records_yet):text).setPositiveButton(getString(R.string.msg_close),null).show();
-        TextView content=d.findViewById(android.R.id.message);if(content!=null)content.setTextIsSelectable(true);
+    private void fingerprint(ShareServer server){
+        Sheet sheet=new Sheet(R.string.msg_certificate_sha_256,R.drawable.ui_shield);
+        String signature=server.fingerprint;
+        TextView value=sheet.note(signature);value.setTypeface(Typeface.MONOSPACE);value.setTextIsSelectable(true);
+        sheet.hint(getString(R.string.msg_verify_the_sha_256_fingerprint_of));
+        sheet.submit(R.string.ui_copy,false,()->{clipboard(signature);sheet.dismiss();});sheet.show();
     }
-    private void devices(ShareServer s){
-        java.util.ArrayList<String> ids=new java.util.ArrayList<>(s.devices.keySet());
-        String[] names=new String[ids.size()+1];
-        for(int i=0;i<ids.size();i++)names[i]=getString(R.string.msg_disconnect)+s.devices.get(ids.get(i));
-        names[ids.size()]=getString(R.string.msg_forget_all_trusted_devices_for_this);
-        new AlertDialog.Builder(this).setTitle(getString(R.string.msg_paired_sessions)).setItems(names,(d,n)->{
-            if(n==ids.size())s.forget();else s.revoke(ids.get(n));
-        }).setNegativeButton(getString(R.string.msg_back),null).show();
+    private void devices(ShareServer server){
+        Sheet sheet=new Sheet(R.string.msg_paired_sessions,R.drawable.ui_display);
+        if(server.devices.isEmpty())sheet.empty(getString(R.string.ui_no_device),null,R.drawable.ui_display);
+        else{
+            LinearLayout group=sheet.group();
+            for(java.util.Map.Entry<String,String> item:server.devices.entrySet()){
+                String key=item.getKey();
+                if(group.getChildCount()>0)divider(group);
+                LinearLayout row=strip(group,0);
+                glyph(row,R.drawable.ui_display,34,7,positive(),goodBg());
+                stretch(label(row,item.getValue(),15,INK,0,true),10);
+                TextView revoke=label(row,getString(R.string.msg_disconnect).trim(),14,danger(),0,true);
+                revoke.setLayoutParams(new LinearLayout.LayoutParams(-2,dp(48)));
+                revoke.setPadding(dp(6),0,dp(6),0);revoke.setGravity(Gravity.CENTER);
+                press(revoke,Color.TRANSPARENT,12,v->{server.revoke(key);sheet.dismiss();});
+            }
+        }
+        action(pairRow(sheet.body,12),getString(R.string.msg_forget_all_trusted_devices_for_this),card,danger(),v->{server.forget();sheet.dismiss();});
+        sheet.show();
     }
-    private void notes(ShareServer s){
-        String[] lines=s.notes.toArray(new String[0]);
-        new AlertDialog.Builder(this).setTitle(getString(R.string.msg_shared_text_tap_to_copy)).setItems(lines,(d,n)->{
-            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name),lines[n]));
-            Toast.makeText(this,getString(R.string.msg_copied),Toast.LENGTH_SHORT).show();
-        }).setPositiveButton(getString(R.string.msg_send_text),(d,n)->{
-            EditText input=new EditText(this);input.setHint(getString(R.string.msg_type_or_paste_text));input.setMaxLines(8);
+    private void notes(ShareServer server){
+        Sheet sheet=new Sheet(R.string.ui_notes,R.drawable.ui_text);
+        if(server.notes.isEmpty())sheet.empty(getString(R.string.ui_no_notes),null,R.drawable.ui_text);
+        else{
+            sheet.hint(getString(R.string.ui_notes_copy));
+            for(String value:server.notes){
+                LinearLayout row=strip(sheet.group(),0);
+                TextView text=stretch(label(row,value,15,INK,0,false),0);
+                text.setMaxLines(6);text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                glyph(row,R.drawable.ui_copy,32,6,accent(),Color.TRANSPARENT);
+                press(row,Color.TRANSPARENT,12,v->{clipboard(value);sheet.dismiss();});
+            }
+            action(sheet.footer,getString(R.string.msg_clear),card,danger(),v->{server.notes.clear();sheet.dismiss();});
+        }
+        sheet.submit(R.string.msg_send_text,false,()->{
+            sheet.dismiss();
+            Sheet compose=new Sheet(R.string.msg_send_to_paired_computers,R.drawable.ui_text);
+            EditText input=add(compose.body,new EditText(this),-1,-2,0);
+            input.setHint(R.string.msg_type_or_paste_text);input.setTextSize(16);input.setMinLines(4);input.setMaxLines(8);
+            input.setTextColor(INK);input.setHintTextColor(GREY);input.setGravity(Gravity.TOP|Gravity.START);
+            input.setBackground(shape(card,16));input.setPadding(dp(15),dp(13),dp(15),dp(13));
             input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(16000)});
-            new AlertDialog.Builder(this).setTitle(getString(R.string.msg_send_to_paired_computers)).setView(input).setPositiveButton(getString(R.string.msg_send),(a,b)->{
-                if(input.length()>0){s.notes.add(0,input.getText().toString());if(s.notes.size()>30)s.notes.remove(s.notes.size()-1);}
-            }).setNegativeButton(getString(R.string.msg_cancel),null).show();
-        }).setNeutralButton(getString(R.string.msg_clear),(d,n)->s.notes.clear()).setNegativeButton(getString(R.string.msg_back),null).show();
+            TextView empty=compose.hint(getString(R.string.ui_enter_text));empty.setTextColor(danger());empty.setVisibility(View.GONE);
+            compose.cancel(R.string.msg_cancel);
+            compose.submit(R.string.msg_send,false,()->{
+                if(input.length()==0){empty.setVisibility(View.VISIBLE);return;}
+                if(active==server){server.notes.add(0,input.getText().toString());if(server.notes.size()>30)server.notes.remove(server.notes.size()-1);}
+                compose.dismiss();
+            });
+            compose.show();
+        });
+        sheet.show();
+    }
+    private void history(){
+        Sheet sheet=new Sheet(R.string.msg_transfer_log,R.drawable.ui_clock);
+        String raw=stats.get("history");
+        if(raw.trim().isEmpty())sheet.empty(getString(R.string.msg_no_records_yet),getString(R.string.ui_empty_history),R.drawable.ui_clock);
+        else{
+            sheet.hint(getString(R.string.ui_history_hint));
+            LinearLayout group=null;String date="";
+            for(String original:raw.split("\n")){
+                if(original.isEmpty())continue;
+                String line=Lang.history(this,original);
+                int gap=line.indexOf("  ",13);
+                if(gap<13||!line.substring(0,13).matches("[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}  ")){
+                    sheet.note(line).setTextIsSelectable(true);group=null;continue;
+                }
+                if(group==null||!line.startsWith(date)){
+                    date=line.substring(0,5);group=sheet.group();
+                    TextView day=label(group,date,13,GREY,6,true);day.setPadding(dp(6),0,0,dp(6));
+                }else divider(group);
+                boolean incoming=original.startsWith("接收  ",13);
+                boolean outgoing=original.startsWith("发送  ",13)||original.startsWith("打包下载  ",13);
+                LinearLayout row=strip(group,0);
+                glyph(row,incoming?R.drawable.ui_down:outgoing?R.drawable.ui_up:R.drawable.ui_doc,36,8,
+                    incoming?positive():outgoing?accent():GREY,incoming?goodBg():outgoing?tint():soft());
+                LinearLayout text=stretch(panel(row,0,0),11);
+                TextView file=label(text,line.substring(gap+2),15,INK,0,true);file.setTextIsSelectable(true);
+                label(text,line.substring(13,gap)+"   ·   "+line.substring(6,11),13,GREY,4,false);
+            }
+        }
+        sheet.show();
+    }
+    private void metric(LinearLayout row,int title,long amount,int color,boolean highlight){
+        LinearLayout col=stretch(panel(row,0,0),row.getChildCount()>1?9:0);
+        label(col,getString(title),13,highlight?0xffe2eeff:GREY,0,false);
+        label(col,PhoneState.unit(amount),highlight?21:18,color,5,true);
+    }
+    private void usage(){
+        PhoneState.Usage data=stats.usage(true);
+        Sheet sheet=new Sheet(R.string.msg_data_usage_2,R.drawable.ui_chart);
+        LinearLayout head=panel(sheet.body,0,17);head.setBackground(gradient(18));
+        LinearLayout current=pairRow(head,0);
+        metric(current,R.string.ui_traffic_today,data.today[0]+data.today[1],WHITE,true);
+        metric(current,R.string.ui_traffic_month,data.month[0]+data.month[1],WHITE,true);
+        LinearLayout totals=sheet.group();
+        label(totals,getString(R.string.ui_total),14,INK,6,true);
+        LinearLayout both=pairRow(totals,11);
+        metric(both,R.string.ui_rx,data.all[0],accent(),false);metric(both,R.string.ui_tx,data.all[1],positive(),false);
+        LinearLayout bar=pairRow(totals,13);bar.setPadding(0,0,0,dp(9));
+        double sum=(double)data.all[0]+data.all[1];
+        if(sum>0){
+            for(int i=0;i<2;i++)if(data.all[i]>0){
+                View part=new View(this);part.setBackground(shape(i==0?accent():positive(),4));
+                LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(7),(float)(data.all[i]/sum));
+                if(i==1&&data.all[0]>0)p.leftMargin=dp(3);bar.addView(part,p);
+            }
+        }else add(bar,new View(this),-1,dp(7),0).setBackground(shape(rule(),4));
+        if(data.days.isEmpty()||sum==0)sheet.empty(getString(R.string.ui_no_data),getString(R.string.ui_empty_traffic),R.drawable.ui_chart);
+        else{
+            LinearLayout days=sheet.group();
+            usageRow(days,getString(R.string.ui_daily),getString(R.string.ui_rx),getString(R.string.ui_tx),true);
+            for(java.util.Map.Entry<String,long[]> e:data.days.entrySet()){
+                long[] v=e.getValue();String day=e.getKey();divider(days);
+                usageRow(days,day.substring(0,4)+"-"+day.substring(4,6)+"-"+day.substring(6),PhoneState.unit(v[0]),PhoneState.unit(v[1]),false);
+            }
+        }
+        sheet.hint(getString(R.string.msg_includes_previews_and_transfers_since_the).trim());sheet.show();
+    }
+    private void usageRow(LinearLayout box,String a,String b,String c,boolean heading){
+        LinearLayout row=pairRow(box,0);row.setPadding(0,dp(12),0,dp(12));
+        String[] values={a,b,c};
+        for(int i=0;i<3;i++){
+            int color=heading?i==1?accent():i==2?positive():GREY:INK;
+            TextView t=label(row,values[i],13,color,0,heading);
+            t.setLayoutParams(new LinearLayout.LayoutParams(0,-2,i==0?1.2f:1));
+            t.setGravity(i==0?Gravity.START:Gravity.END);
+        }
+    }
+    private GradientDrawable gradient(int radius){
+        GradientDrawable grad=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{BLUE,0xff173fae});
+        grad.setCornerRadius(dp(radius));return grad;
+    }
+    private void stopSharing(ShareServer s){
+        if(active!=s)return;
+        Runnable stop=()->{if(active==s)stopService(new Intent(this,LanService.class));};
+        if(s.transfers.get()>0)confirm(R.string.msg_stop_active_transfers,getString(R.string.msg_unfinished_transfers_will_be_interrupted),R.string.msg_keep_transferring,R.string.msg_stop_sharing,true,stop);
+        else stop.run();
     }
     private void render(){
         ShareServer s=active;
@@ -337,19 +449,26 @@ public final class Home extends Activity {
         TextView lang=label(bar,"中 / EN",14,INK,0,true);
         lang.setContentDescription(getString(R.string.msg_change_language));lang.setGravity(Gravity.CENTER);lang.setFocusable(true);
         lang.setLayoutParams(new LinearLayout.LayoutParams(dp(68),dp(42)));lang.setBackground(shape(card,14));
-        lang.setOnClickListener(v->languageMenu());
+        press(lang,card,14,v->languageMenu());
         TextView moon=label(bar,night?"☀":"☾",24,INK,0,false);moon.setGravity(Gravity.CENTER);
         moon.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(46)));moon.setContentDescription(getString(R.string.msg_toggle_theme));
-        moon.setOnClickListener(v->{prefs.edit().putInt("theme",night?1:2).apply();recreate();});
-        TextView badge=label(page,on?s.readOnly?getString(R.string.msg_read_only_2):getString(R.string.msg_sharing):starting?getString(R.string.msg_starting):getString(R.string.msg_off_2),13,on?0xff067558:0xff46587b,0,true);
+        press(moon,Color.TRANSPARENT,24,v->{prefs.edit().putInt("theme",night?1:2).apply();recreate();});
+        TextView badge=label(page,on?s.readOnly?getString(R.string.msg_read_only_2):getString(R.string.msg_sharing):starting?getString(R.string.msg_starting):getString(R.string.msg_off_2),13,on?positive():GREY,0,true);
         LinearLayout.LayoutParams statusParams=new LinearLayout.LayoutParams(-2,-2);statusParams.topMargin=dp(12);badge.setLayoutParams(statusParams);badge.setPadding(dp(12),dp(7),dp(12),dp(7));
-        badge.setBackground(shape(on?0xffdaf5e9:0xffe5ebf5,30));
+        badge.setBackground(shape(on?goodBg():card,30));
         LinearLayout hero=panel(page,12,21);
-        GradientDrawable grad=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{BLUE,0xff173fae});
-        grad.setCornerRadius(dp(24));hero.setBackground(grad);
+        hero.setBackground(gradient(24));
         int pale=0xffdbe6ff;
+        // Keep the same heading and primary slot above all connection-specific details.
+        label(hero,getString(R.string.msg_share_files_over_wi_fi),23,WHITE,0,true);
+        int cta=on?R.string.msg_stop_sharing:starting?R.string.msg_starting_2:chosen?R.string.msg_start_sharing:all?R.string.msg_allow_access_to_all_files:R.string.msg_select_a_folder;
+        button(hero,getString(cta),WHITE,on?0xffb63638:BLUE,v->{
+            if(on){stopSharing(s);return;}
+            if(starting||active!=null)return;
+            if(chosen)requestStart();else if(all)authorize();else choose();
+        });
         if(on){
-            label(hero,device(prefs)+getString(R.string.msg_open_in_browser),14,pale,0,false);
+            label(hero,device(prefs)+getString(R.string.msg_open_in_browser),14,pale,16,false);
             TextView url=label(hero,s.scheme+(alias.isEmpty()?s.host:alias),22,WHITE,8,true);
             url.setMaxLines(1);url.setAutoSizeTextTypeUniformWithConfiguration(10,22,1,1);
             url.setMinHeight(dp(32));url.setTextIsSelectable(true);
@@ -363,14 +482,11 @@ public final class Home extends Activity {
             int mins=prefs.getInt("idle",30);
 
             label(hero,getString(R.string.msg_files_received)+s.received.get()+getString(R.string.msg_label_)+(mins==0?getString(R.string.msg_stop_manually):getString(R.string.msg_stop_after)+mins+getString(R.string.msg_min_idle)),13,pale,14,false);
-            if(!s.fingerprint.isEmpty())button(hero,getString(R.string.msg_view_https_fingerprint),WHITE,BLUE,v->showText(getString(R.string.msg_certificate_sha_256),s.fingerprint));
+            if(!s.fingerprint.isEmpty())button(hero,getString(R.string.msg_view_https_fingerprint),WHITE,BLUE,v->fingerprint(s));
         }else{
-            label(hero,getString(R.string.msg_share_files_over_wi_fi),23,WHITE,0,true);
-            label(hero,getString(R.string.msg_join_the_same_wi_fi_network),15,pale,10,false);
-            button(hero,starting?getString(R.string.msg_starting_2):chosen?getString(R.string.msg_start_sharing):all?getString(R.string.msg_allow_access_to_all_files):getString(R.string.msg_select_a_folder),WHITE,BLUE,
-                v->{if(!starting){if(chosen)requestStart();else if(all)authorize();else choose();}});
+            label(hero,getString(R.string.msg_join_the_same_wi_fi_network),15,pale,15,false);
         }
-        if(!message.isEmpty())label(page,message,14,0xffad4325,16,true);
+        if(!message.isEmpty())label(page,message,14,danger(),16,true);
         if(on){
             LinearLayout activity=panel(page,14,16);activity.setBackground(shape(card,20));
             LinearLayout top=pairRow(activity,0);
@@ -379,7 +495,7 @@ public final class Home extends Activity {
             flow=label(activity,Lang.rates(this,s.rates),14,INK,12,true);
             chart=add(activity,new TrafficChart(this,s,night),-1,dp(80),8);
             totals=label(activity,stats.counters(false),12,GREY,6,false);
-            activity.setOnClickListener(v->showText(getString(R.string.msg_data_usage),stats.counters(true)));
+            activity.setOnClickListener(v->usage());
         }
         LinearLayout actions=pairRow(page,14);
         cell(actions,getString(R.string.msg_diagnostics),card,INK,v->diagnostic());
@@ -390,22 +506,16 @@ public final class Home extends Activity {
         label(folder,name,17,INK,7,true);
         if(all)label(folder,getString(R.string.msg_includes_internal_storage_mounted_sd_cards),14,GREY,8,false);
         if(!on && !starting){
-            button(folder,all?getString(R.string.msg_share_one_folder):getString(R.string.msg_share_all_accessible_storage),0xffedf3ff,BLUE,v->scope(!all));
-            if(!all && chosen)button(folder,getString(R.string.msg_change_folder),0xfff4f6fa,0xff46587b,v->choose());
+            button(folder,all?getString(R.string.msg_share_one_folder):getString(R.string.msg_share_all_accessible_storage),tint(),accent(),v->scope(!all));
+            if(!all && chosen)button(folder,getString(R.string.msg_change_folder),soft(),GREY,v->choose());
         }
-        if(on)button(page,getString(R.string.msg_stop_sharing),0xff192b4a,WHITE,v->{
-            if(s.transfers.get()>0)new AlertDialog.Builder(this).setTitle(getString(R.string.msg_stop_active_transfers))
-              .setMessage(getString(R.string.msg_unfinished_transfers_will_be_interrupted)).setNegativeButton(getString(R.string.msg_keep_transferring),null)
-              .setPositiveButton(getString(R.string.msg_stop_sharing),(d,w)->stopService(new Intent(this,LanService.class))).show();
-            else stopService(new Intent(this,LanService.class));
-        });
         if(on){
             button(page,getString(R.string.msg_shared_text)+s.notes.size(),card,INK,v->notes(s));
 
         }else if(!starting)button(page,getString(R.string.msg_settings)+prefs.getString("label","jc")+".local:"+prefs.getInt("port",8787),card,INK,v->settings());
         LinearLayout history=pairRow(page,14);
-        cell(history,getString(R.string.msg_transfer_log),card,INK,v->showText(getString(R.string.msg_last_100_events),Lang.history(this,stats.get("history"))));
-        cell(history,getString(R.string.msg_data_usage_2),card,INK,v->showText(getString(R.string.msg_data_usage),stats.counters(true)));
+        cell(history,getString(R.string.msg_transfer_log),card,INK,v->history());
+        cell(history,getString(R.string.msg_data_usage_2),card,INK,v->usage());
         if(!on&&!starting){
             LinearLayout config=pairRow(page,14);
             cell(config,getString(R.string.msg_import_settings),card,INK,v->settingsFile(false));cell(config,getString(R.string.msg_export_settings),card,INK,v->settingsFile(true));

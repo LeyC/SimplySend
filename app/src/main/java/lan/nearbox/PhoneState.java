@@ -30,19 +30,28 @@ final class PhoneState extends ShareServer.State {
         double n=x;int i=0;while(n>=1024&&i<4){n/=1024;i++;}
         return String.format(java.util.Locale.US,i==0?"%.0f %s":"%.1f %s",n,new String[]{"B","KB","MB","GB","TB"}[i]);
     }
-    String counters(boolean full){
+    static final class Usage{
+        final long[] today=new long[2],month=new long[2],all=new long[2];
+        final java.util.TreeMap<String,long[]> days=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
+    }
+    Usage usage(boolean full){
+        Usage data=new Usage();
         String today=day(),month=today.substring(0,6);
-        long[] day=new long[2],m=new long[2],all=new long[2];
-        java.util.TreeMap<String,long[]> rows=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
         for(java.util.Map.Entry<String,?> e:prefs.getAll().entrySet()){
             String k=e.getKey();if(!k.matches("traffic[0-9]{8}[RT]"))continue;
             int col=k.endsWith("R")?0:1;long n=(Long)e.getValue();
-            all[col]+=n;
+            data.all[col]+=n;
             String date=k.substring(7,15);
-            if(date.equals(today))day[col]+=n;
-            if(date.startsWith(month))m[col]+=n;
-            if(full)rows.computeIfAbsent(date,d->new long[2])[col]+=n;
+            if(date.equals(today))data.today[col]+=n;
+            if(date.startsWith(month))data.month[col]+=n;
+            if(full)data.days.computeIfAbsent(date,d->new long[2])[col]+=n;
         }
+        return data;
+    }
+    String counters(boolean full){
+        Usage data=usage(full);
+        long[] day=data.today,m=data.month,all=data.all;
+        java.util.Map<String,long[]> rows=data.days;
         String text=Lang.text(ctx, R.string.msg_today)+unit(day[0])+Lang.text(ctx, R.string.msg_label__2)+unit(day[1])+Lang.text(ctx, R.string.msg_month)+unit(m[0]+m[1]);
         if(!full)return text;
         StringBuilder line=new StringBuilder(Lang.text(ctx, R.string.msg_today_2)+unit(day[0]+day[1])+Lang.text(ctx, R.string.msg_month_2)+unit(m[0]+m[1])+Lang.text(ctx, R.string.msg_total_received)+unit(all[0])+Lang.text(ctx, R.string.msg_sent)+unit(all[1])+Lang.text(ctx, R.string.msg_date_received_sent));

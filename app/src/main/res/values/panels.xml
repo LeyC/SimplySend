@@ -1,0 +1,21 @@
+<resources>
+    <string name="ui_traffic_today">Today</string>
+    <string name="ui_traffic_month">This month</string>
+    <string name="ui_rx">Received</string>
+    <string name="ui_tx">Sent</string>
+    <string name="ui_daily">Daily usage</string>
+    <string name="ui_total">All time</string>
+    <string name="ui_empty_history">Transfer and file events will appear here.</string>
+    <string name="ui_empty_traffic">Usage will appear after your first transfer.</string>
+    <string name="ui_history_hint">Up to 100 recent transfers and file operations</string>
+    <string name="ui_no_device">No computers are paired.</string>
+    <string name="ui_notes">Shared text</string>
+    <string name="ui_notes_copy">Tap a message to copy it.</string>
+    <string name="ui_no_notes">No shared text yet.</string>
+    <string name="ui_stop_after">Idle timeout</string>
+    <string name="ui_bin">Trash cleanup</string>
+    <string name="ui_copy">Copy</string>
+    <string name="ui_no_data">No usage yet</string>
+    <string name="ui_enter_text">Enter some text first.</string>
+    <string name="ui_current">Selected</string>
+</resources>

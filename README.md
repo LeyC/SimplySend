@@ -1,6 +1,6 @@
 # 简传 Simply Send
 
-3.1.1 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「简传-3.1.1-使用说明.md」。
+3.1.2 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「简传-3.1.2-使用说明.md」。
 
 ## Windows 构建
 
@@ -16,14 +16,14 @@
 
 ## 语言与图标
 
-- 包名、协议中的 nearbox 标记、密钥别名和本地存储键保留旧值以便原地升级。对外分发时将 build/NearBox.apk 复制为 SimplySend-3.1.1.apk。
+- 包名、协议中的 nearbox 标记、密钥别名和本地存储键保留旧值以便原地升级。对外分发时将 build/NearBox.apk 复制为 SimplySend-3.1.2.apk。
 - Android 使用 values 和 values-zh 中的字符串资源。Lang.java 在 Android 13 及以上调用系统应用语言功能，在旧版 Android 通过本机偏好切换。系统语言为中文时默认使用简体中文，其他语言默认使用英文。
 - language.js 管理网页界面语言和服务端提示翻译。language.css 提供宽窄屏样式。浏览器设置与 Android 端互相独立。更新网页后重新生成设备中心。
 - celadon.png 为已选青瓷绿原图。Android 和浏览器各有一份，launcher.xml 提供图标遮罩安全边距，arrows.xml 用于单色图标。
 
 ## 主要文件
 
-- Home.java 显示共享状态，调用系统目录选择器并持久保存选中目录的授权。
+- Home.java 和 SheetHost.java 显示同位置的共享开关、圆角面板及共享状态，调用系统目录选择器并持久保存选中目录的授权。
 - LanService.java 管理前台服务、Wi-Fi 地址、通知、空闲停止和网络变化。
 - PhoneFiles.java 通过 DocumentsContract 访问本地共享目录。
 - AllStorage.java 和 DiskFiles.java 处理全部共享存储授权、存储卷和文件读写。LocalName.java 在 Wi-Fi 上通过 mDNS 发布主机名。
@@ -60,5 +60,7 @@ javac -cp "../libs/*" -d . ../test/NameTest.java
 java -cp ".;../libs/*" NameTest
 ```
 
-测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java 和 LanguageTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。PhonePreview.java 另需 nativeruntime-dist-compat 1.0.16 用于 Android 控件绘制。测试框架和编译工具均未打包。
+测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java、PanelTest.java 和 LanguageTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。PhonePreview.java 另需 nativeruntime-dist-compat 1.0.16 用于 Android 控件绘制。测试框架和编译工具均未打包。
 
+
+PanelTest.java 还需要与 PhonePreview.java 相同的原生绘制依赖。执行这两组测试生成截图后，在截图目录运行 node ../NearBox/test/preview312.cjs 简传-3.1.2-安卓界面预览.html 生成离线预览。

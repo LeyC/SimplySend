@@ -1,5 +1,7 @@
 # 简传 · SimplySend
 
+[下载 Android 安装包](https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0.apk) · [下载电脑预览](https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-preview.html) · [电脑设备中心](https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-device-center.html) · [版本说明与校验值](https://github.com/LeyC/SimplySend/releases/tag/v4.0.0)
+
 通过局域网在 Android 和电脑浏览器之间传送文件。可以选择一个文件夹共享，也可以只允许对方查看和下载。电脑端无需安装客户端。
 
 ## 第一次传文件
@@ -28,7 +30,7 @@
 
 [版本记录](HISTORY.md) · [原版说明与测试方法](DEVELOPMENT.md) · [归档校验清单](archives.json)
 
-本仓库依据保存的源码包逐版补录。每个标签对应一份真实源码快照，提交时间为整理时间。历史说明中提到的独立安装包和预览文件保留在原交付目录。
+本仓库依据保存的源码包逐版补录。每个标签对应一份真实源码快照，提交时间为整理时间。历史标签用于查看源码。当前提供 4.0.0 的正式签名安装包和电脑预览。
 
 ## 许可
 

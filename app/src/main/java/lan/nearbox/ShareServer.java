@@ -115,7 +115,7 @@ final class ShareServer implements Closeable {
     String label="jc";
     private final int prefix;
     private int failures;
-    private long retryAt;
+    private volatile long retryAt;
     final String host, code;
     volatile String alias="";
     int port(){return listener.getLocalPort();}
@@ -162,6 +162,21 @@ final class ShareServer implements Closeable {
         result.put("/",bytes(page));
         return result;
     }
+    // Diagnostics keep only event timestamps for this share, never peer names, URLs or file data.
+    private volatile LocalTls localTls;
+    private volatile long outsideAt,wrongHostAt,fullAt;
+    String localAddress(){return listener.getInetAddress().getHostAddress();}
+    private boolean recentEvent(long t){return t!=0&&System.nanoTime()-t<45000000000L;}
+    boolean outsideSubnet(){return recentEvent(outsideAt);}
+    boolean rejectedHost(){return recentEvent(wrongHostAt);}
+    boolean busyListener(){return recentEvent(fullAt);}
+    int retrySeconds(){
+        return (int)Math.max(0,(retryAt-System.nanoTime()+999999999L)/1000000000L);
+    }
+    boolean homeResponds(){
+        if(!listening())return false;
+        try{checkHome(localTls);return true;}catch(Exception unavailable){return false;}
+    }
     // Verify the listener bound to the Wi-Fi address, including the entire landing page.
     void checkHome(LocalTls tls)throws IOException{
         byte[] expected=assets.get("/");
@@ -177,6 +192,7 @@ final class ShareServer implements Closeable {
                 for(int i=0;!line(input).isEmpty();i++)if(i>64)throw new IOException();
                 byte[] page=new byte[expected.length];input.readFully(page);
                 if(!Arrays.equals(expected,page))throw new IOException("Unexpected home page");
+                localTls=tls;
             }
         }
     }
@@ -224,7 +240,9 @@ final class ShareServer implements Closeable {
                 while(!stopped) {
                     Socket s=listener.accept();
                     synchronized(clients) {
-                        if(stopped || clients.size()>=20 || !local(s.getInetAddress())) { s.close(); continue; }
+                        if(stopped){s.close();continue;}
+                        if(!local(s.getInetAddress())){outsideAt=System.nanoTime();s.close();continue;}
+                        if(clients.size()>=20){fullAt=System.nanoTime();s.close();continue;}
                         clients.add(s);
                         workers.execute(()->{
                             try(Socket sock=s) {
@@ -801,7 +819,10 @@ final class ShareServer implements Closeable {
         }
         if((!host.equals(authority) && (localName.isEmpty() || !localName.equalsIgnoreCase(authority))) ||
            (h.containsKey("origin") && !(scheme+authority).equalsIgnoreCase(h.get("origin"))) ||
-           h.containsKey("transfer-encoding")){error(out,403,"仅允许通过手机显示的地址访问");return;}
+           h.containsKey("transfer-encoding")){
+            if(!host.equals(authority)&&!localName.equalsIgnoreCase(authority))wrongHostAt=System.nanoTime();
+            error(out,403,"仅允许通过手机显示的地址访问");return;
+        }
         if(path.equals("/pane"))path="/";
         boolean versioned=staticPaths.containsKey(path);
         if(versioned)path=staticPaths.get(path);

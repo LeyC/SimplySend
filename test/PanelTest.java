@@ -59,7 +59,7 @@ public class PanelTest {
             rounded.addRoundRect(0,0,width,ph,h.dp(26),h.dp(26),android.graphics.Path.Direction.CW);c.clipPath(rounded);
             p.jumpDrawablesToCurrentState();p.draw(c);
         }
-        try(OutputStream out=new FileOutputStream("ui320-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
+        try(OutputStream out=new FileOutputStream("ui330-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
         b.recycle();
     }
     private SharedPreferences prepare(boolean night){
@@ -124,6 +124,9 @@ public class PanelTest {
         try(ShareServer s=new ShareServer(java.net.InetAddress.getByName("127.0.0.1"),8,new Fixture(),web)){
             s.start();s.checkHome(null);s.alias="jc.local:"+s.port();
             long before=s.lastUse;
+            assertTrue(s.homeResponds());assertFalse(s.rejectedHost());
+            assertTrue(request(s,"wrong.local:"+s.port(),"/",null).startsWith("HTTP/1.1 4"));
+            assertTrue(s.rejectedHost());assertFalse(s.busyListener());
             String page=request(s,s.host,"/",null);
             assertTrue(page.contains("Cache-Control: no-store"));first=page.split("src=\"")[1].split("\"")[0];
             assertTrue(first.startsWith("/app.js?v="));
@@ -142,6 +145,87 @@ public class PanelTest {
             s.start();assertEquals(0,s.centerStatus());
             assertFalse(request(s,s.host,"/",null).contains(first));
             assertFalse(request(s,s.host,first,null).contains("immutable"));
+        }
+    }
+    private static ConnectionCheck sampleCheck(){
+        ConnectionCheck c=new ConnectionCheck();
+        c.running=c.listening=c.responding=c.wifi=c.ipv4=c.ipv6=c.match=true;
+        c.url="http://192.168.1.66:8787";c.alias="http://jc.local:8787";
+        return c;
+    }
+    private static void shown(Home h,int id){
+        text(root(dialog()),h.getString(id).split("\n",2)[0]);
+    }
+    private static TextView exact(View v,String label){
+        if(v instanceof TextView&&label.contentEquals(((TextView)v).getText()))return (TextView)v;
+        if(v instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)v;
+            for(int i=0;i<group.getChildCount();i++){
+                TextView child=exact(group.getChildAt(i),label);
+                if(child!=null)return child;
+            }
+        }
+        return null;
+    }
+    private static void choose(Home h,int id){
+        String label=h.getString(id);
+        View v=exact(root(dialog()),label);
+        assertNotNull(label,v);
+        while(!v.isClickable()&&v.getParent() instanceof View)v=(View)v.getParent();
+        assertTrue("Tap "+label,v.performClick());
+    }
+    private static void awaitCheck(Home h)throws Exception{
+        for(int n=0;n<300;n++){
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            if(exact(root(dialog()),h.getString(R.string.help_recheck))!=null)return;
+            Thread.sleep(10);
+        }
+        fail("Check did not complete");
+    }
+    @Test public void connectionFindings(){
+        ConnectionCheck c=sampleCheck();
+        assertTrue(c.findings().isEmpty());assertFalse(c.blocked());
+        c.ipv4=false;assertTrue(c.blocked());assertEquals(List.of(R.string.fix_v6),c.findings());
+        c.linkLocal=true;assertTrue(c.findings().contains(R.string.fix_dhcp));
+        c.wifi=false;assertTrue(c.findings().contains(R.string.fix_wifi));
+        c.unknown=true;assertFalse(c.findings().contains(R.string.fix_wifi));
+        c=sampleCheck();c.match=false;assertTrue(c.findings().contains(R.string.fix_changed));
+        c=sampleCheck();c.portal=c.vpn=c.proxy=c.changedName=c.changedPort=c.wrongHost=c.otherSubnet=true;
+        c.waitSeconds=19;c.wrongCode=true;c.verified=1;
+        assertTrue(c.findings().containsAll(Arrays.asList(R.string.fix_portal,R.string.fix_both,
+            R.string.fix_rename,R.string.fix_port,R.string.fix_host,R.string.fix_subnet,
+            R.string.fix_wait,R.string.fix_ip_only)));
+        assertFalse(c.findings().contains(R.string.fix_code));
+        c.waitSeconds=0;c.denied=true;c.busy=true;
+        assertTrue(c.findings().containsAll(Arrays.asList(R.string.fix_access,R.string.fix_busy,R.string.fix_code)));
+        c=sampleCheck();c.failedName=true;c.listening=false;
+        assertTrue(c.findings().containsAll(Arrays.asList(R.string.fix_listener,R.string.fix_no_name)));
+    }
+    @Test public void guidedChecks()throws Exception{
+        prepare(false);
+        try(var ctl=Robolectric.buildActivity(Home.class).setup()){
+            Home h=ctl.get();
+            click(home(h),h.getString(R.string.msg_diagnostics));choose(h,R.string.help_title);
+            awaitCheck(h);shown(h,R.string.help_off);choose(h,R.string.help_recheck);
+            awaitCheck(h);dialog().dismiss();
+            ConnectionCheck c=sampleCheck();c.ipv4=false;
+            new ConnectionHelp(h).show(c);shown(h,R.string.fix_v6);
+            assertNull(find(root(dialog()),h.getString(R.string.sym_timeout)));dialog().dismiss();
+            c=sampleCheck();c.vpn=true;c.readonly=true;c.saver=true;c.verified=1;
+            new ConnectionHelp(h).show(c);shown(h,R.string.fix_vpn);
+            choose(h,R.string.sym_short);shown(h,R.string.help_pc);
+            assertNull(find(root(dialog()),h.getString(R.string.help_try_ip)));
+            choose(h,R.string.help_back);choose(h,R.string.sym_timeout);choose(h,R.string.ans_public);
+            shown(h,R.string.fix_public);choose(h,R.string.help_restart);
+            choose(h,R.string.sym_more);assertNull(find(root(dialog()),h.getString(R.string.sym_phone)));
+            choose(h,R.string.sym_upload);shown(h,R.string.fix_readonly);choose(h,R.string.help_back);
+            choose(h,R.string.sym_sleep);shown(h,R.string.fix_battery);choose(h,R.string.help_restart);
+            choose(h,R.string.help_details);shown(h,R.string.fact_battery);dialog().dismiss();
+            c=sampleCheck();c.secure=true;c.fingerprint="12:34";c.waitSeconds=12;
+            new ConnectionHelp(h).show(c);shown(h,R.string.fix_wait);choose(h,R.string.sym_tls);
+            text(root(dialog()),"12:34");choose(h,R.string.help_restart);
+            choose(h,R.string.sym_short);choose(h,R.string.ans_ip_no);choose(h,R.string.ans_home);
+            choose(h,R.string.ans_v6);shown(h,R.string.fix_pc_v6);dialog().dismiss();
         }
     }
     @Test public void previewLight()throws Exception{preview(false,false);}
@@ -194,7 +278,18 @@ public class PanelTest {
                 text(page,h.getString(R.string.prep_wait));text(page,"100%");
                 text(page,"http://127.0.0.1").setText(h.getString(R.string.msg_backup)+"http://192.168.1.66:8787");
                 text(page,s.code.substring(0,3)+" "+s.code.substring(3)).setText("382 617");
-                shot(h,key+"ready",false);ctl.pause();
+                shot(h,key+"ready",false);
+                ConnectionCheck demo=sampleCheck();
+                new ConnectionHelp(h).show(demo);
+                shot(h,key+"help",true);
+                choose(h,R.string.sym_empty);shot(h,key+"proxy",true);
+                choose(h,R.string.ans_tun);shot(h,key+"advice",true);
+                choose(h,R.string.help_back);shown(h,R.string.help_pc);dialog().dismiss();
+                demo.vpn=true;demo.changedPort=true;demo.verified=1;
+                new ConnectionHelp(h).show(demo);shot(h,key+"auto",true);dialog().dismiss();
+                click(page,h.getString(R.string.help_title));awaitCheck(h);
+                shown(h,R.string.help_details);dialog().dismiss();
+                ctl.pause();
                 acknowledge(s,s.host);acknowledge(s,s.alias);
                 s.devices.put("demo","192.168.1.12");
                 s.notes.add("旅行记录 · Summer");s.received.set(8);

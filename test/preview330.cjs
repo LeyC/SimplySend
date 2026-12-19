@@ -1,10 +1,14 @@
 const fs=require('fs');
 const pages=[
+ ['ready','求助入口','电脑连接不上？','开启共享后，从配对码下面进入排查。若没能启动，也可以从首页的连接诊断进入。'],
+ ['help','检测结果','先看手机，再看电脑','简传会尝试打开自己的共享页面，显示网络类型和近期回执。点选电脑上的症状，继续缩小范围。'],
+ ['proxy','电脑代理','出现空响应或 502','手机无法确定电脑的代理设置。按电脑实际情况选择，也可以选“不确定”。'],
+ ['advice','TUN 模式','保留代理，先试数字网址','完整网址随当前共享更新。电脑代理接管了域名解析时，可以先用数字地址对比。'],
+ ['computer','电脑设备中心','电脑和手机互相确认','把设备中心保存在电脑上，填好常用网址并保持页面可见。开启共享后，它会检测列表中的地址，并将结果回传手机。'],
+ ['auto','自动提示','检测到的情况直接显示','示例中手机开启了 VPN，端口也发生变化。设备中心验证过数字地址，简传会直接提示优先试用。'],
  ['checking','首页自检','正在验证共享首页','手机读取自己提供的网页，检查当前端口和页面能否正常响应。'],
  ['preparing','准备短网址','数字地址可以先用','蓝色卡片会显示当前进度。短网址仍在检查时，可以先用数字地址和配对码访问。'],
- ['ready','共享就绪','短网址已发布','现在可以在电脑浏览器输入短网址。手机已准备好，电脑能否访问还可以用设备中心确认。'],
  ['on','双端确认','电脑已收到手机的响应','设备中心与手机完成了往返检测。这里展示两个地址都已验证的效果，访问文件仍需配对。'],
- ['computer','电脑设备中心','电脑和手机互相确认','把设备中心保存在电脑上，填好常用网址并保持页面可见。开启共享后，它会检测列表中的地址，并将结果回传手机。'],
  ['fallback','数字地址备用','短网址暂不可用','如果 9 秒内未完成发布，手机会提示改用数字地址。短网址恢复后将自动显示。'],
  ['linked','连接诊断','检查联动状态','设备中心的确认结果保留 45 秒。关闭设备中心后，手机仍可独立共享文件。'],
  ['off','未开启','开启共享','先让手机和电脑连接同一 Wi-Fi，选好共享范围，点击开启共享。'],
@@ -19,11 +23,11 @@ const pages=[
 ];
 const pictures={};
 for(const mode of ['light','dark','en'])for(const [key] of pages){
- pictures[mode+key]=fs.readFileSync(key==='computer'?'../tests/center320-'+mode+'.png':'ui320-'+mode+'-'+key+'.png','base64');
+ pictures[mode+key]=fs.readFileSync(key==='computer'?'../tests/center320-'+mode+'.png':'ui330-'+mode+'-'+key+'.png','base64');
 }
 const brand=fs.readFileSync('../NearBox/app/src/main/assets/celadon.png','base64');
 const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>简传 3.2.0 · 双端界面预览</title><style>
+<title>简传 3.3.0 · 双端界面预览</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f2f6fb;color:#152d48;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
 main{width:min(1150px,92%);margin:auto;display:grid;align-items:center;gap:6%;grid-template-columns:minmax(328px,398px) 1fr;min-height:100vh;padding:30px 0}
 header,.modes,.journey,footer,nav{display:flex;gap:8px;align-items:center}header img{border-radius:13px;width:46px}header strong{font-size:23px;margin:0 4px}header span{color:#2153d7;background:#e3ecff;font-weight:700;font-size:13px;padding:3px 10px;border-radius:10px}
@@ -46,7 +50,7 @@ main.pc{width:min(1540px,93%);gap:4%;grid-template-columns:minmax(330px,365px) 1
 dialog{padding:0;background:#f2f6fb;border:none;border-radius:14px}dialog::backdrop{background:#152d48cc}
 dialog img{display:block;width:min(94vw,1500px);max-height:93vh;object-fit:contain;cursor:zoom-out}
 @media(max-width:830px){main,main.pc{grid-template-columns:1fr;gap:28px;width:min(92%,580px);padding:22px 0 32px}.modes{margin:14px 0}h1{font-size:22px}p{min-height:0;font-size:14px}nav{margin:12px 0 7px;gap:6px}nav button{padding:9px 8px}footer{margin-top:9px}#screen{max-width:94%;max-height:77vh}.pc #screen{max-width:100%}}
-</style></head><body><main><section><header><img src="data:image/png;base64,${brand}" alt=""><strong>简传</strong><span>3.2.0</span></header>
+</style></head><body><main><section><header><img src="data:image/png;base64,${brand}" alt=""><strong>简传</strong><span>3.3.0</span></header>
 <div class="modes"></div><small id="meta"></small><h1></h1><p></p><nav></nav><select aria-label="更多手机界面"></select><footer><span>离线预览 · 示例数据 · 不会开启共享</span><div class="journey"><button aria-label="上一页">←</button><button aria-label="下一页">→</button></div></footer></section>
 <figure><img id="screen" alt=""></figure></main><dialog><img alt="放大查看设备中心"></dialog>
 <script>

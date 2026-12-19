@@ -42,10 +42,12 @@ public final class Home extends SheetHost {
         TextView info=stretch(label(row,value,14,INK,0,true),8);
         info.setGravity(Gravity.END);info.setTextIsSelectable(true);
     }
+    private void connectionHelp(){new ConnectionHelp(this).open();}
     private void diagnostic(){
         ShareServer s=active;
         String net=ssid(this),local=prefs.getString("label","jc");
         Sheet sheet=new Sheet(R.string.msg_diagnostics,R.drawable.ui_wifi);
+        action(pairRow(sheet.body,0),getString(R.string.help_title),tint(),accent(),v->{sheet.dismiss();connectionHelp();});
         LinearLayout box=sheet.group();
         detail(box,getString(R.string.msg_device),device(prefs));
         detail(box,"Wi-Fi",net.isEmpty()?getString(R.string.msg_unavailable_or_permission_denied):net);
@@ -643,6 +645,12 @@ public final class Home extends SheetHost {
             label(hero,getString(R.string.msg_pairing_code),14,pale,14,false);
             TextView pin=label(hero,s.code.substring(0,3)+" "+s.code.substring(3),36,WHITE,4,true);
             pin.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);pin.setLetterSpacing(.08f);
+            LinearLayout help=pairRow(hero,10);
+            help.setMinimumHeight(dp(48));help.setPadding(dp(12),dp(6),dp(9),dp(6));
+            glyph(help,R.drawable.ui_wifi,21,0,WHITE,Color.TRANSPARENT);
+            stretch(label(help,getString(R.string.help_title),15,WHITE,0,true),10);
+            glyph(help,R.drawable.ui_next,22,2,pale,Color.TRANSPARENT);
+            press(help,0x24ffffff,14,v->connectionHelp());
             int mins=prefs.getInt("idle",30);
 
             label(hero,getString(R.string.msg_files_received)+s.received.get()+getString(R.string.msg_label_)+(mins==0?getString(R.string.msg_stop_manually):getString(R.string.msg_stop_after)+mins+getString(R.string.msg_min_idle)),13,pale,14,false);
@@ -651,7 +659,10 @@ public final class Home extends SheetHost {
             label(hero,getString(R.string.msg_join_the_same_wi_fi_network),15,pale,15,false)
                 .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
         }
-        if(!message.isEmpty())label(page,message,14,danger(),16,true);
+        if(!message.isEmpty()){
+            label(page,message,14,danger(),16,true);
+            if(!on&&!starting)action(pairRow(page,10),getString(R.string.help_title),tint(),accent(),v->connectionHelp());
+        }
         if(on){
             LinearLayout activity=panel(page,14,16);activity.setBackground(shape(card,20));
             LinearLayout top=pairRow(activity,0);

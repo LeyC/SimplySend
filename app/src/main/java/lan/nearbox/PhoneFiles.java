@@ -64,7 +64,9 @@ final class PhoneFiles implements ShareServer.Storage {
         OutputStream out=cr.openOutputStream(uri(e.id),"w");
         if(out==null)throw new IOException();return out;
     }
-    public void discard(Entry e) throws IOException {DocumentsContract.deleteDocument(cr,uri(e.id));}
+    public void discard(Entry e) throws IOException {
+        if(!DocumentsContract.deleteDocument(cr,uri(e.id)))throw new IOException();
+    }
     public long[] space(Entry e){
         if(!base.startsWith("primary:"))return new long[]{0,0};
         File d=android.os.Environment.getExternalStorageDirectory();

@@ -33,6 +33,7 @@ final class ShareServer implements Closeable {
         InputStream read(Entry file) throws IOException;
         OutputStream write(Entry file) throws IOException;
         void discard(Entry file) throws IOException;
+        default void purge(Entry item)throws IOException{discard(item);}
     }
     private final Storage fs;
     private final Map<String,byte[]> assets;
@@ -306,11 +307,18 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
         state.put(binKey(),record+"\n"+state.get(binKey()));
         invalidate(e);log("移入回收站",e.name);return id;
     }
+    private String displayFolder(String id){
+        Entry root=seen.get("root");
+        if(root.id.equals(id))return root.name;
+        String base=root.id+(root.id.endsWith(":")?"":File.separator);
+        if(id.startsWith(base))return root.name+" / "+id.substring(base.length()).replace(File.separator," / ");
+        return id;
+    }
     private synchronized String trashList(){
         StringJoiner list=new StringJoiner(",","[","]");
         for(String row:state.get(binKey()).split("\n")){
             String[] f=row.split(" ");
-            if(f.length==7)list.add("{\"id\":"+quote(f[0])+",\"name\":"+quote(unpack(f[3]))+",\"dir\":"+f[4]+",\"size\":"+f[5]+",\"time\":"+f[6]+"}");
+            if(f.length==7)list.add("{\"id\":"+quote(f[0])+",\"name\":"+quote(unpack(f[3]))+",\"dir\":"+f[4]+",\"size\":"+f[5]+",\"time\":"+f[6]+",\"parent\":"+quote(displayFolder(unpack(f[1])))+"}");
         }
         return list.toString();
     }
@@ -321,10 +329,11 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
             Entry p=fs.stat(new Entry(unpack(f[1]),"",true,0,0));
             Entry hidden=fs.stat(new Entry(unpack(f[2]),"",Boolean.parseBoolean(f[4]),0,0));
             String name=unpack(f[3]);
-            if(!hidden.name.startsWith(BIN+id))throw new IOException();
+            if(!hidden.id.equals(unpack(f[2]))||hidden.dir!=Boolean.parseBoolean(f[4])||
+                !(hidden.name.equals(BIN+id)||hidden.name.startsWith(BIN+id+".")))throw new IOException();
             if(purge){
-                if(hidden.dir)throw new IOException("No recursive purge");
-                fs.discard(hidden);
+                if(!fs.writable(p))throw new IOException();
+                fs.purge(hidden);
             }else{
                 if(child(p,name)!=null)throw new IOException();
                 fs.relocate(hidden,p,p,name);
@@ -507,7 +516,12 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
         try {
             if(path.equals("/session")){
                 String ticket=token();media.put(ticket,key);
-                json(out,200,"{\"ticket\":"+quote(ticket)+"}");
+                json(out,200,"{\"ticket\":"+quote(ticket)+",\"quick\":"+quote(state.get("quick:"+scope))+"}");
+            }else if(path.equals("/quick")){
+                if(len<2||len>131072){error(out,400,"快捷访问列表过长");return;}
+                byte[] data=new byte[(int)len];new DataInputStream(in).readFully(data);
+                state.put("quick:"+scope,new String(data,StandardCharsets.UTF_8));
+                json(out,200,"{}");
             }else if(path.equals("/disconnect")){
                 running.remove(current.get());revoke(key);json(out,200,"{}");
             }else if(path.equals("/history")){
@@ -538,6 +552,7 @@ private static boolean internal(String s){return s.startsWith(BIN)||s.startsWith
             }else if(path.equals("/bin")){
                 json(out,200,trashList());
             }else if(path.equals("/restore")||path.equals("/purge")){
+                if(path.equals("/purge")&&!"permanent".equals(h.get("x-confirm"))){error(out,400,"需要确认永久删除");return;}
                 restore(h.get("x-item"),path.equals("/purge"));json(out,200,"{}");
             }else if(path.matches("/(rename|copy|move|trash)")){
                 edit(path,entry,h.get("x-target"),decoded(h,"x-name"));json(out,200,"{}");

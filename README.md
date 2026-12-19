@@ -1,6 +1,6 @@
 # 近传 NearBox
 
-原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS 3.6.2 和 SLF4J API 2.0.7，许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「近传-2.0-使用说明.md」。
+原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS 3.6.2 和 SLF4J API 2.0.7，许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「近传-2.1-使用说明.md」。
 
 ## Windows 构建
 
@@ -36,9 +36,11 @@ javac -encoding UTF-8 -d . ../app/src/main/java/lan/nearbox/ShareServer.java ../
 node ../test/smoke.cjs
 node ../test/smoke.cjs --disk
 node ../test/v2.cjs
+node ../test/v21.cjs
 javac -cp "../libs/*" -d . ../test/NameTest.java
 java -cp ".;../libs/*" NameTest
 ```
 
 测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。测试框架和编译工具均未打包。
+
 

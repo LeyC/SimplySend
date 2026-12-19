@@ -252,6 +252,6 @@ public final class Home extends Activity {
         label(page,on?"可在电脑上收藏地址。若短网址无法打开，请用数字地址。":
             all?"首次使用请允许「管理所有文件」，返回后点「开启共享」。":"只共享当前选中的文件夹及子目录。也可以切换到全部共享存储。",14,GREY,8,false);
         label(page,prefs.getBoolean("tls",false)?"HTTPS 已启用。请核对证书指纹后再配对。":"当前使用 HTTP 明文传输，仅限可信网络。可在共享设置中开启 HTTPS。",14,GREY,10,false);
-        label(page,"近传 2.0   ·   若浏览器提示 502，请让代理绕过 .local 或使用数字地址。",13,GREY,12,false);
+        label(page,"近传 2.1   ·   若浏览器提示 502，请让代理绕过 .local 或使用数字地址。",13,GREY,12,false);
     }
 }

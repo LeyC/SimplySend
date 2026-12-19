@@ -69,6 +69,23 @@ textarea{min-height:110px;resize:vertical}
 #toast{position:fixed;z-index:8;bottom:32px;left:50%;transform:translateX(-50%);border-radius:13px;padding:12px 24px;background:#172743;color:white;max-width:90vw;box-shadow:0 6px 28px #0b2e5622;pointer-events:none}
 #rubber{position:fixed;pointer-events:none;z-index:7;border:1px solid #467bf8;background:#467bf824;border-radius:3px}
 #rows{user-select:none}
+#manageQuick{color:var(--accent);font-size:13px;border:1px dashed var(--line);padding:8px 12px;margin:6px 0;white-space:nowrap}
+#manageQuick:before{content:'＋';font-size:16px}
+.dirList{max-height:43vh;overflow:auto}
+.dirList button{width:100%;justify-content:flex-start;border:0;text-align:left;overflow-wrap:anywhere}
+.dirList svg{flex:0 0 26px;width:26px;height:26px;stroke:none}
+.trail,.quickLine,.trashLine{overflow-wrap:anywhere}
+.quickLine>:first-child,.trashLine>div{min-width:150px;flex:1}
+.trashLine>input:first-child{min-width:16px;flex:0 0 16px;margin:0 9px 0 0}
+.binControls label{display:flex;align-items:center;gap:10px;cursor:pointer}
+.binControls .permanent{background:#bd352e;color:white;border-color:#bd352e;margin-left:auto}
+.line .danger,.binControls .danger{color:#c43a32;border-color:#e99d9a}
+.line .danger:hover,.binControls .danger:not(:disabled):hover{color:white;background:#b5302b}
+.line button:disabled,.binControls button:disabled{cursor:default;opacity:.45}
+.quickLine button{padding:7px 10px}
+#panelBody .bad{color:#cf4944}
+body.night .danger,body[data-theme=dark] .danger{color:#ffaba7}
+@media(max-width:800px){#manageQuick{flex-shrink:0;width:auto;margin:0}.quickLine>:first-child{flex-basis:100%}}
 body[data-theme=dark] button,body.night button{transition:none}
 body[data-theme=dark] .name,body.night .name,body[data-theme=dark] aside button,body.night aside button{color:var(--ink)}
 body[data-theme=dark] .plain,body.night .plain{color:var(--accent)}

@@ -92,6 +92,27 @@ final class DiskFiles implements ShareServer.Storage {
         return Files.newOutputStream(checked(e),StandardOpenOption.WRITE,LinkOption.NOFOLLOW_LINKS);
     }
     public void discard(Entry e)throws IOException{Files.deleteIfExists(checked(e));}
+    @Override public void purge(Entry e)throws IOException{
+        Path root=checked(e);
+        if(volumes.containsKey(root)||!root.getFileName().toString().matches("NBTrash-[A-Za-z0-9_-]{32}"))throw new IOException();
+        // No FOLLOW_LINKS. Only the recorded recycled subtree can be removed.
+        Files.walkFileTree(root,new SimpleFileVisitor<Path>(){
+            private void check(Path p)throws IOException{
+                if(Thread.currentThread().isInterrupted()||!p.startsWith(root)||!allowed(p)||Files.isSymbolicLink(p)
+                    ||!p.equals(p.toFile().getCanonicalFile().toPath()))throw new IOException();
+            }
+            @Override public FileVisitResult preVisitDirectory(Path d,BasicFileAttributes a)throws IOException{
+                check(d);return FileVisitResult.CONTINUE;
+            }
+            @Override public FileVisitResult visitFile(Path f,BasicFileAttributes a)throws IOException{
+                check(f);Files.delete(f);return FileVisitResult.CONTINUE;
+            }
+            @Override public FileVisitResult postVisitDirectory(Path d,IOException error)throws IOException{
+                if(error!=null)throw error;
+                check(d);Files.delete(d);return FileVisitResult.CONTINUE;
+            }
+        });
+    }
     public long[] space(Entry e)throws IOException{
         if(e==chooser)return new long[]{0,0};
         File d=checked(e).toFile();return new long[]{d.getTotalSpace(),d.getUsableSpace()};
@@ -101,6 +122,7 @@ final class DiskFiles implements ShareServer.Storage {
     }
     public synchronized Entry relocate(Entry e,Entry parent,Entry into,String name)throws IOException{
         Path src=checked(e),dst=checked(into).resolve(name).normalize();
+        if(volumes.containsKey(src.getParent())&&"Android".equalsIgnoreCase(e.name))throw new IOException();
         if(volumes.containsKey(src)||!src.getParent().equals(checked(parent))||
            !dst.getParent().equals(checked(into))||!allowed(dst)||dst.startsWith(src)||
            Files.exists(dst,LinkOption.NOFOLLOW_LINKS))throw new IOException();

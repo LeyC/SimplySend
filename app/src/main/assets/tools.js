@@ -36,38 +36,143 @@ function side(target,title,symbol,fn,active=false){
  const b=button(title,fn,active?'active':'');const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
  svg.setAttribute('viewBox','0 0 24 24');p.setAttribute('d',paths[symbol]);svg.append(p);b.prepend(svg);b.title=title;$(target).append(b);return b;
 }
-const stars=()=>JSON.parse(localStorage.getItem('stars'+scope)||'[]');
+
+let shortcuts=null;
 const route=()=>path.slice(1).map(e=>e.name);
-async function follow(names){
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const matches=(a,b)=>a.length>=b.length&&b.every((n,i)=>a[i]===n);
+const indexFor=names=>shortcuts.findIndex(q=>same(q.names,names));
+const shortcutLabel=names=>names[names.length-1];
+function defaults(){
+ const links=[];
+ for(const [name,title] of Object.entries({DCIM:'相机',Download:'下载',Pictures:'图片',Documents:'文档目录',Music:'音乐',Movies:'影片'})){
+  if(roots.some(f=>f.dir&&f.name===name))links.push({names:[name],title});
+ }
+ return links;
+}
+function parseLinks(raw){
+ if(!raw)return null;
+ try{
+  const links=JSON.parse(raw);
+  if(Array.isArray(links))return links.filter(q=>q&&typeof q.title==='string'&&q.title.trim()&&Array.isArray(q.names)&&q.names.length&&q.names.every(n=>typeof n==='string'&&n.length));
+ }catch{}
+ return null;
+}
+function loadLinks(){
+ if(shortcuts!==null)return;
+ shortcuts=defaults();
+ try{
+  const old=JSON.parse(localStorage.getItem('stars'+scope)||'[]');
+  for(const names of old)if(Array.isArray(names)&&names.length&&names.every(n=>typeof n==='string'&&n)&&indexFor(names)<0)
+    shortcuts.push({names,title:shortcutLabel(names)});
+ }catch{}
+}
+function starState(){
+ const pinned=indexFor(route())>=0;
+ $('star').textContent=pinned?'★':'☆';$('star').title=pinned?'从快捷访问移除':'添加到快捷访问';
+}
+let saving=false;
+async function saveLinks(links){
+ if(saving)throw Error('请等待当前修改保存');
+ saving=true;
+ try{
+  await api('/quick',{},JSON.stringify(links));shortcuts=links;
+  starState();sidebar();
+ }finally{saving=false;}
+}
+async function pin(names){
+ const i=indexFor(names),links=shortcuts.slice();
+ if(i<0)links.push({names,title:shortcutLabel(names)});else links.splice(i,1);
+ await saveLinks(links);toast(i<0?'已添加到快捷访问':'已移除快捷入口，原文件夹保留');
+}
+async function follow(q){
  const p=[path[0]];
- for(const n of names){
-   const d=await api('/list',idOf(p[p.length-1]));
-   const found=d.items.find(f=>f.dir&&f.name===n);
-   if(!found)throw Error('该目录已移动或不在当前共享范围');
-   p.push(found);
+ for(const n of q.names){
+  const d=await api('/list',idOf(p[p.length-1]));
+  const found=d.items.find(f=>f.dir&&f.name===n);
+  if(!found){manageLinks(q);return;}
+  p.push(found);
  }
  await openPath(p);
 }
+async function pickLink(p=[path[0]],index=-1){
+ const d=await api('/list',idOf(p[p.length-1]));
+ const list=el('div','dirList'),bar=el('div','controls');
+ const filter=el('input');filter.type='search';filter.placeholder='筛选子文件夹';
+ const dirs=d.items.filter(f=>f.dir).sort((a,b)=>byName.compare(a.name,b.name));
+ function paintPicker(){
+  list.replaceChildren();
+  for(const f of dirs){
+   if(!f.name.toLowerCase().includes(filter.value.toLowerCase()))continue;
+   const b=button(f.name,()=>pickLink([...p,f],index));b.prepend(icon('folder'));list.append(b);
+  }
+  if(!list.childElementCount)list.append(el('p','',dirs.length?'没有匹配项':'没有下一级文件夹，可以选择当前文件夹'));
+ }
+ filter.oninput=paintPicker;paintPicker();
+ bar.append(button('返回管理',()=>manageLinks()));
+ if(p.length>1){
+  bar.append(button('上一级',()=>pickLink(p.slice(0,-1),index)));
+  bar.append(button('选择当前文件夹',async()=>{
+   const names=p.slice(1).map(f=>f.name),already=indexFor(names);
+   if(already>=0&&already!==index)throw Error('该文件夹已经在快捷访问中');
+   const links=shortcuts.slice(),old=links[index];
+   const title=old&&old.title!==shortcutLabel(old.names)?old.title:shortcutLabel(names);
+   links[index<0?links.length:index]={title,names};await saveLinks(links);manageLinks();
+  },'primary'));
+ }
+ panel(index<0?'选择快捷文件夹':'更换目标文件夹',el('strong','trail',navLabel(p)),bar,filter,list);
+}
+function manageLinks(missing){
+ const list=el('div','binList'),bar=el('div','controls');
+ bar.append(button('添加文件夹',()=>pickLink(),'primary'));
+ if(path.length>1&&!view&&indexFor(route())<0)bar.append(button('添加当前目录',async()=>{await pin(route());manageLinks();}));
+ bar.append(button('恢复默认',async()=>{
+  if(!confirm('用当前可用的常用目录替换所有快捷入口？不会删除手机文件。'))return;
+  roots=(await api('/list')).items;await saveLinks(defaults());manageLinks();
+ }));
+ shortcuts.forEach((q,i)=>{
+  const row=el('div','line quickLine'),info=el('div','',q.title);
+  info.append(el('small','',q.names.join(' / ')));
+  if(q===missing)info.append(el('small','bad','路径已失效，请更换目录或移除此入口'));
+  row.append(info);
+  const commit=async links=>{await saveLinks(links);manageLinks();};
+  for(const [label,delta] of [['↑',-1],['↓',1]]){
+   const b=button(label,async()=>{
+    const links=shortcuts.slice();links.splice(i,1);links.splice(i+delta,0,q);await commit(links);
+   });
+   b.title=delta===-1?'上移':'下移';b.disabled=i+delta<0||i+delta>=shortcuts.length;row.append(b);
+  }
+  row.append(button('改名',async()=>{
+   const title=prompt('快捷名称（不会修改手机文件夹名）',q.title)?.trim();
+   if(!title||title===q.title)return;
+   if(title.length>64)throw Error('快捷名称最多 64 个字符');
+   const links=shortcuts.slice();links[i]={...q,title};await commit(links);
+  }),button('更换目录',()=>pickLink([path[0]],i)),button('移除',()=>commit(shortcuts.filter((_,j)=>j!==i)),'danger'));
+  list.append(row);
+ });
+ if(!shortcuts.length)list.append(el('p','','尚无快捷入口，点击「添加文件夹」选择。'));
+ panel('管理快捷访问',el('p','','保存在手机上，同一共享范围的配对电脑共用。改名和移除只影响快捷入口。'),bar,list);
+ if(missing)list.querySelector('.bad')?.scrollIntoView({block:'nearest'});
+}
+$('manageQuick').onclick=()=>manageLinks();
+async function relocateLinks(before,after){
+ if(!shortcuts.some(q=>matches(q.names,before)))return;
+ const shifted=shortcuts.map(q=>{
+  if(!matches(q.names,before))return q;
+  const names=after.concat(q.names.slice(before.length));
+  return {names,title:q.title===shortcutLabel(q.names)?shortcutLabel(names):q.title};
+ });
+ await saveLinks(shifted.filter((q,i,a)=>a.findIndex(x=>same(x.names,q.names))===i));
+}
+
 function sidebar(){
  for(const id of ['places','quick','utilities'])$(id).replaceChildren();
  side('places','手机文件','home',()=>openPath([path[0]]),!view);
  side('places','相册','image',()=>scan('相册',photo),view==='相册');
  side('places','视频','video',()=>scan('视频',f=>!f.dir&&/\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(f.name)),view==='视频');
  side('places','文档','file',()=>scan('文档',f=>!f.dir&&/\.(pdf|txt|md|csv|docx?|pptx?|xlsx?)$/i.test(f.name)),view==='文档');
- for(const [name,cn] of Object.entries({DCIM:'相机',Download:'下载',Pictures:'图片',Documents:'文档目录',Music:'音乐',Movies:'影片',Tencent:'腾讯文件',tencent:'腾讯文件',WeChat:'微信',QQ:'QQ'})){
-   const f=roots.find(f=>f.name===name&&f.dir);
-  if(f)side('quick',cn,'folder',()=>openPath([path[0],f]));
- }
- if(roots.some(f=>f.dir&&f.name==='Android')){
-  for(const [title,pkg] of [['微信媒体','com.tencent.mm'],['QQ 媒体','com.tencent.mobileqq']]){
-   side('quick',title,'folder',async()=>{
-    try{await follow(['Android','media',pkg]);}
-    catch{toast('未找到该应用的公开媒体目录，可用全局搜索查找已导出的文件');}
-   });
-  }
- }
- for(const names of stars())side('quick',names[names.length-1],'star',()=>follow(names)).title=names.join(' / ');
- if(!$('quick').childElementCount)$('quick').append(el('small','hint','打开目录后点 ☆ 收藏'));
+ for(const q of shortcuts)side('quick',q.title,'folder',()=>follow(q),!view&&same(q.names,route())).title=q.names.join(' / ');
+ if(!shortcuts.length)$('quick').append(el('small','hint','打开目录后点 ☆ 添加'));
  side('utilities','文本中转','text',texts);
  side('utilities','备份与同步','sync',backup);
  side('utilities','重复文件','copy',()=>scan('重复文件',f=>!f.dir&&f.size>0,true),view==='重复文件');
@@ -80,17 +185,13 @@ function showDirectory(dir){
  if(path.length===1)roots=items;
  $('title').textContent='手机文件';$('search').placeholder='筛选当前目录';
  $('back').disabled=path.length===1;$('star').hidden=path.length===1;
- $('star').textContent=stars().some(a=>JSON.stringify(a)===JSON.stringify(route()))?'★':'☆';
+ loadLinks();starState();
  $('capacity').hidden=!dir.total;
  if(dir.total){$('usage').value=100-100*dir.free/dir.total;$('space').textContent=size(dir.free)+' 可用 / '+size(dir.total);}
  sidebar();
 }
 $('back').onclick=()=>openPath(path.slice(0,Math.max(1,path.length-1)));
-$('star').onclick=()=>{
- const old=stars(),r=route(),j=old.findIndex(n=>JSON.stringify(n)===JSON.stringify(r));
- if(j<0)old.push(r);else old.splice(j,1);
- localStorage.setItem('stars'+scope,JSON.stringify(old));$('star').textContent=j<0?'★':'☆';sidebar();
-};
+$('star').onclick=()=>pin(route()).catch(fail);
 function viewURL(f,thumb=false){return (thumb?'/thumb/':'/view/')+ticket+'/'+f.id;}
 function openItem(f){
  if(f.dir)return openPath([...(f.parents||path),f]);
@@ -157,13 +258,20 @@ function batchDownload(){
 }
 function stash(op){
  const files=selected();if(!files.length||op==='move'&&files.some(f=>!f.mutable))return;
- clipboard={op,files};selection.clear();paint();toast('打开目标目录后点击粘贴');
+ clipboard={op,files:files.map(f=>({...f,parents:f.parents||path}))};selection.clear();paint();toast('打开目标目录后点击粘贴');
 }
 async function edits(files,op,args={}){
  if(working||busy)throw Error('请等待当前任务结束');
  working=true;paint();let done=0;
  try{
-  for(const f of files){await api('/'+op,{...idOf(f),...args});done++;}
+  for(const f of files){
+   await api('/'+op,{...idOf(f),...args});done++;
+   if(f.dir&&(op==='rename'||op==='move')){
+    const before=(f.parents||path).slice(1).map(d=>d.name).concat(f.name);
+    const after=op==='move'?route().concat(f.name):before.slice(0,-1).concat(decodeURIComponent(args['X-Name']));
+    await relocateLinks(before,after);
+   }
+  }
   toast('已完成 '+done+' 项');
  }catch(e){throw Error('已完成 '+done+'/'+files.length+' 项。'+e.message);}
  finally{working=false;await openPath(path);}
@@ -187,6 +295,10 @@ function moreMenu(f,e){
  e.preventDefault();e.stopPropagation();
  if(!selection.has(f.id)){selection.clear();selection.add(f.id);paint();}
  const m=$('menu');m.replaceChildren(button(f.dir?'打开目录':'预览',()=>openItem(f)));
+ if(f.dir){
+  const names=(f.parents||path).slice(1).map(d=>d.name).concat(f.name);
+  m.append(button(indexFor(names)<0?'添加到快捷访问':'移出快捷访问',()=>pin(names)));
+ }
  if(f.parents)m.append(button('所在目录',()=>openPath(f.parents)));
  for(const b of $('actions').querySelectorAll('button'))m.append(button(b.textContent,()=>b.click()));
  m.hidden=false;m.style.left=Math.max(0,Math.min(e.clientX,innerWidth-170))+'px';m.style.top=Math.max(0,Math.min(e.clientY,innerHeight-m.offsetHeight-8))+'px';
@@ -311,19 +423,56 @@ $('deep').onclick=()=>{
  const q=($('search').value.trim()||prompt('搜索共享范围内的文件或文件夹','')||'').trim();
  if(q)scan('搜索 · '+q,f=>f.name.toLowerCase().includes(q.toLowerCase()));
 };
+
 async function trashPanel(){
- const rows=await api('/bin'),list=el('div','binList');
- for(const f of rows){
-   const r=el('div','line'),info=el('div','',f.name);
-   info.append(el('small','',fmt(f.time)+(f.dir?' · 文件夹':' · '+size(f.size))));r.append(info);
-   r.append(button('还原',async()=>{await api('/restore',{'X-Item':f.id});await openPath(path);await trashPanel();}));
-   if(!f.dir)r.append(button('彻底删除',async()=>{
-     if(confirm('永久删除「'+f.name+'」？此操作不能撤销。')){await api('/purge',{'X-Item':f.id});await trashPanel();}
-   },'danger'));
-   list.append(r);
+ const rows=await api('/bin'),list=el('div','binList'),bar=el('div','controls binControls'),checked=new Set();
+ const summary=el('p','','永久删除无法撤销。删除文件夹时，其中的所有文件和子目录也会一并删除。');
+ const all=el('input');all.type='checkbox';all.id='binAll';
+ const label=el('label','','全选');label.htmlFor='binAll';label.prepend(all);
+ const chosen=button('删除所选',()=>purge(rows.filter(f=>checked.has(f.id))),'danger');chosen.disabled=true;
+ bar.append(label,chosen,button('清空回收站',()=>purge(rows,true),'permanent'));
+ function update(){
+  chosen.disabled=checked.size===0;chosen.textContent='删除所选'+(checked.size?' ('+checked.size+')':'');
+  all.checked=checked.size===rows.length;all.indeterminate=!!checked.size&&!all.checked;
  }
- panel('回收站 · '+rows.length,el('p','','删除项在原目录下改名保存，仍占用手机空间。还原前请确保原位置没有同名项。文件夹仅支持还原。'),list);
+ all.onchange=()=>{
+  checked.clear();if(all.checked)for(const f of rows)checked.add(f.id);
+  for(const c of list.querySelectorAll('input'))c.checked=all.checked;update();
+ };
+ async function purge(files,clear=false){
+  if(!files.length||working||busy)throw Error('请等待当前任务结束');
+  const dirs=files.filter(f=>f.dir).length;
+  const question=clear?'清空本共享范围回收站中的全部 '+files.length+' 项？':
+    files.length===1?'永久删除「'+files[0].name+'」？':'永久删除选中的 '+files.length+' 项？';
+  if(!confirm(question+(dirs?'\n包含 '+dirs+' 个文件夹，其全部内容将被删除。':'')+'\n此操作无法撤销。'))return;
+  const failures=[];let n=0;
+  working=true;
+  for(const b of $('panelBody').querySelectorAll('button,input'))b.disabled=true;
+  try{
+   for(const f of files){
+    summary.textContent='正在永久删除 '+(++n)+' / '+files.length+' · '+f.name;
+    try{await api('/purge',{'X-Item':f.id,'X-Confirm':'permanent'});}
+    catch(e){failures.push(f.name);if(!key)break;}
+   }
+  }finally{working=false;}
+  if(!key)return;
+  const stillOpen=summary.isConnected&&$('panel').open;
+  if(!view)await openPath(path);
+  if(stillOpen)await trashPanel();
+  toast(failures.length?'未能完全删除 '+failures.length+' 项，请检查权限后重试':'已永久删除 '+files.length+' 项');
+ }
+ for(const f of rows){
+  const r=el('div','line trashLine'),info=el('div','',f.name);
+  const check=el('input');check.type='checkbox';check.setAttribute('aria-label','选择 '+f.name);
+  check.onchange=()=>{if(check.checked)checked.add(f.id);else checked.delete(f.id);update();};
+  info.append(el('small','',fmt(f.time)+(f.dir?' · 文件夹':' · '+size(f.size))),el('small','','原位置 · '+f.parent.replace(/^primary:/,'内部存储 / ')));
+  const restore=button('还原',async()=>{await api('/restore',{'X-Item':f.id});await openPath(path);await trashPanel();});
+  r.append(check,info,restore,button('彻底删除',()=>purge([f]),'danger'));list.append(r);
+ }
+ if(!rows.length){summary.textContent='回收站是空的';bar.hidden=true;}
+ panel('回收站 · '+rows.length,summary,bar,list);
 }
+
 async function historyPanel(){
  const {text}=await api('/history');
  panel('传输记录',el('pre','',text||'暂无记录'),button('清空记录',async()=>{if(confirm('清空手机上的操作记录？')){await api('/history',{'X-Action':'clear'});await historyPanel();}}));
@@ -359,7 +508,7 @@ function preferences(){
 document.body.dataset.theme=localStorage.theme||'auto';
 if(secure){$('remember').hidden=false;$('foot').textContent='HTTPS 加密传输 · 请核对手机证书指纹 · 使用后请停止共享';}
 async function connect(){
- ticket=(await api('/session')).ticket;
+ const session=await api('/session');ticket=session.ticket;shortcuts=parseLinks(session.quick);
  await openPath([{id:'root'}]);
 }
 async function pair(h){
@@ -592,3 +741,4 @@ const night=matchMedia('(prefers-color-scheme:dark)');
 function themeChanged(){document.body.classList.toggle('night',document.body.dataset.theme==='auto'&&night.matches);}
 themeChanged();night.onchange=themeChanged;
 new MutationObserver(themeChanged).observe(document.body,{attributes:true,attributeFilter:['data-theme']});
+

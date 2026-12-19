@@ -59,7 +59,7 @@ public class PanelTest {
             rounded.addRoundRect(0,0,width,ph,h.dp(26),h.dp(26),android.graphics.Path.Direction.CW);c.clipPath(rounded);
             p.jumpDrawablesToCurrentState();p.draw(c);
         }
-        try(OutputStream out=new FileOutputStream("ui350-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
+        try(OutputStream out=new FileOutputStream("ui400-"+name+".png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
         b.recycle();
     }
     private SharedPreferences prepare(boolean night){
@@ -202,7 +202,7 @@ public class PanelTest {
                 assertTrue(page.getTranslationY()>=h.dp(50));
                 Bitmap b=Bitmap.createBitmap(w,height,Bitmap.Config.ARGB_8888);
                 scroll.draw(new Canvas(b));
-                try(OutputStream out=new FileOutputStream("ui350-"+key+"pull.png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
+                try(OutputStream out=new FileOutputStream("ui400-"+key+"pull.png")){b.compress(Bitmap.CompressFormat.PNG,100,out);}
                 b.recycle();
             }
         }
@@ -294,6 +294,10 @@ public class PanelTest {
                 assertEquals("01-01 10:30  "+h.getString(R.string.lang_received)+"  测试.txt",Lang.history(h,"01-01 10:30  接收  测试.txt"));
             }
             shot(h,key+"off",false);
+            h.folderGuide();shot(h,key+"guide",true);
+            click(footer(root(dialog())),h.getString(R.string.msg_cancel));
+            assertNull(Shadows.shadowOf(h).getNextStartedActivity());
+            Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
             Rect expected=position(page,text(page,h.getString(R.string.msg_start_sharing)));
             assertTrue(expected.height()>=h.dp(48));
             int[] ids={R.string.msg_sharing_settings,R.string.msg_transfer_log,R.string.msg_data_usage_2,R.string.msg_language,R.string.msg_diagnostics};
@@ -355,6 +359,21 @@ public class PanelTest {
                 text(page,s.code.substring(0,3)+" "+s.code.substring(3)).setText("382 617");
                 text(page,"http://127.0.0.1").setText(h.getString(R.string.msg_backup)+"http://192.168.1.66:8787");
                 text(page,h.getString(R.string.prep_both));shot(h,key+"on",false);
+                ctl.pause();
+                Shadows.shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
+                ctl.resume();
+                text(page,h.getString(R.string.sharing_without_notice));
+                text(page,s.code.substring(0,3)+" "+s.code.substring(3)).setText("382 617");
+                text(page,"http://127.0.0.1").setText(h.getString(R.string.msg_backup)+"http://192.168.1.66:8787");
+                shot(h,key+"notice",false);
+                click(page,h.getString(R.string.sharing_without_notice));
+                Intent settings=Shadows.shadowOf(h).getNextStartedActivity();
+                assertEquals(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS,settings.getAction());
+                assertEquals(h.getPackageName(),settings.getStringExtra(android.provider.Settings.EXTRA_APP_PACKAGE));
+                ctl.pause();Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
+                ctl.resume();
+                assertNull(find(page,h.getString(R.string.sharing_without_notice)));
+                assertSame(s,LanService.active);
                 h.getSharedPreferences("local",0).edit().putInt("port",s.port()).commit();
                 click(page,h.getString(R.string.msg_diagnostics));text(root(dialog()),h.getString(R.string.prep_both));
                 text(root(dialog()),"http://127.0.0.1").setText("http://192.168.1.66:8787");
@@ -498,7 +517,7 @@ public class PanelTest {
             var fs=new PhoneFiles(h,android.net.Uri.parse(p.getString("tree","")));
             ShareServer.Entry e=fs.stat(new ShareServer.Entry(docs.id,"",false,0,0));
             String row="12-18 14:00  发送  paper.pdf";
-            st.saveHistory(row,fs,e);
+            st.record("documents",row,fs,e);
             var uri=HistoryProvider.link(HistoryProvider.parse(st.get(HistoryProvider.INDEX)).getJSONObject(0),row);
             assertNotNull(uri);assertEquals("application/pdf",HistoryProvider.validate(h,uri));
             HistoryProvider provider=Robolectric.setupContentProvider(HistoryProvider.class,"lan.nearbox.history");
@@ -554,7 +573,7 @@ public class PanelTest {
             ShareServer.Entry apk=fs.create(fs.root(),file,false);
             try(OutputStream out=fs.write(apk)){out.write(1);}
             String row="12-19 14:32  接收  "+file;
-            st.saveHistory(row,fs,apk);
+            st.record("all",row,fs,apk);
             var uri=HistoryProvider.link(HistoryProvider.parse(st.get(HistoryProvider.INDEX)).getJSONObject(0),row);
             HistoryProvider provider=Robolectric.setupContentProvider(HistoryProvider.class,"lan.nearbox.history");
             assertEquals(HistoryProvider.APK,provider.getType(uri));
@@ -604,7 +623,7 @@ public class PanelTest {
             try(OutputStream out=fs.write(first)){out.write(12);}
             try(OutputStream out=fs.write(other)){out.write(34);}
             String row="12-18 14:00  接收  report.pdf";
-            st.saveHistory(row,fs,first);st.saveHistory(row+"\n"+row,fs,other);
+            st.record("A",row,fs,first);st.record("B",row,fs,other);
             assertFalse(st.get("history").contains(h.getCacheDir().getName()));
             var data=HistoryProvider.parse(st.get(HistoryProvider.INDEX));
             var old=HistoryProvider.link(data.getJSONObject(1),row);
@@ -629,6 +648,14 @@ public class PanelTest {
             assertEquals(Intent.ACTION_VIEW,view.getAction());assertEquals(uri,view.getData());assertEquals("application/pdf",view.getType());
             assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION,view.getFlags());
             assertEquals(uri,view.getClipData().getItemAt(0).getUri());
+            assertEquals(row,st.webHistory("B",false));
+            assertEquals("",st.webHistory("B",true));
+            assertEquals(row,st.webHistory("A",false));
+            assertNull(provider.getType(uri));
+            assertEquals(old,HistoryProvider.link(HistoryProvider.parse(st.get(HistoryProvider.INDEX)).getJSONObject(0),row));
+            try(var input=provider.openFile(old,"r")){assertNotNull(input);}
+            st.record("B",row,fs,other);
+            uri=HistoryProvider.link(HistoryProvider.parse(st.get(HistoryProvider.INDEX)).getJSONObject(0),row);
             try(OutputStream out=fs.write(other)){out.write(new byte[]{2,3});}
             try{provider.openFile(uri,"r");fail("changed");}catch(FileNotFoundException expected){}
             p.edit().putBoolean(LanService.ALL,false).commit();
@@ -638,6 +665,21 @@ public class PanelTest {
             try{provider.openFile(old,"r");fail("deleted");}catch(FileNotFoundException expected){}
             st.put("history","");assertEquals("",st.get(HistoryProvider.INDEX));
             assertNull(provider.getType(old));
+        }
+    }
+    @Test public void clearLocalOnlyAfterConfirmation(){
+        prepare(false);
+        try(var ctl=Robolectric.buildActivity(Home.class).setup()){
+            Home h=ctl.get();samples(h);
+            PhoneState st=new PhoneState(h);String old=st.get("history");
+            click(home(h),"传输记录");Dialog panel=dialog();
+            click(root(panel),h.getString(R.string.log_clear_all));
+            click(footer(root(dialog())),h.getString(R.string.msg_cancel));
+            assertTrue(panel.isShowing());assertEquals(old,st.get("history"));
+            click(root(panel),h.getString(R.string.log_clear_all));
+            click(footer(root(dialog())),h.getString(R.string.msg_clear));
+            assertEquals("",st.get("history"));assertEquals("",st.get(HistoryProvider.INDEX));
+            text(root(dialog()),h.getString(R.string.msg_no_records_yet));
         }
     }
     @Test public void saveCancelAndValidate(){

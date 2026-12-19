@@ -1,0 +1,12 @@
+<resources>
+    <string name="sharing_without_notice">"通知已关闭，回到桌面后仍在共享。请在这里点「停止共享」。从最近任务划掉简传会中断传输。"</string>
+    <string name="open_notifications">"打开通知设置"</string>
+    <string name="folder_guide_title">"如何选择共享文件夹"</string>
+    <string name="folder_guide_storage">"找不到内部存储？点右上角 ⋮，选择「显示内部存储」。如果已经显示，直接进行下一步。"</string>
+    <string name="folder_guide_pick">"点左上角 ☰，进入手机存储或 SD 卡。打开要分享的文件夹，再点「选择」。"</string>
+    <string name="folder_guide_scope">"只会共享你选中的文件夹及其子文件夹。"</string>
+    <string name="folder_guide_continue">"去选择"</string>
+    <string name="log_phone_scope">"本机显示所有共享范围的最近记录。网页仅显示当前共享范围的记录。"</string>
+    <string name="log_clear_all">"清空本机全部传输记录"</string>
+    <string name="log_clear_all_detail">"将清空所有共享范围的记录，包括旧版本留下的记录。文件本身会保留，此操作无法撤销。"</string>
+</resources>

@@ -31,7 +31,7 @@ public final class HistoryProvider extends ContentProvider {
         return key==null?"":key.toString();
     }
     // Align with the plain text log. Neither storage IDs nor grants are sent to the web client.
-    static String prepend(String old,String text,Storage fs,Entry file){
+    static String prepend(String old,String text,String scope,Storage fs,Entry file){
         String[] rows=text.split("\n");
         JSONArray previous=parse(old),next=new JSONArray();
         JSONObject first=null;
@@ -46,6 +46,12 @@ public final class HistoryProvider extends ContentProvider {
                 }
             }catch(Exception unavailable){/* A metadata failure must not fail a completed transfer. */}
         }
+        // Operations without an openable file (e.g. folders, trash or a ZIP download)
+        // also have a scope, but never receive a content URI.
+        try{
+            if(first==null)first=new JSONObject().put("row",rows[0]);
+            first.put("scope",scope);
+        }catch(JSONException invalid){first=null;}
         next.put(first==null?JSONObject.NULL:first);
         for(int i=1;i<rows.length&&i<100;i++){
             JSONObject prior=previous.optJSONObject(i-1);

@@ -51,7 +51,22 @@ final class ShareServer implements Closeable {
         final Map<String,String> map=new ConcurrentHashMap<>();
         String get(String name){return map.getOrDefault(name,"");}
         void put(String name,String value){map.put(name,value);}
-        void saveHistory(String text,Storage fs,Entry file){put("history",text);}
+        static String prependLog(String previous,String row){
+            String[] lines=previous.split("\n");
+            StringBuilder b=new StringBuilder(row);
+            for(int i=0;i<Math.min(99,lines.length);i++)if(!lines[i].isEmpty())b.append('\n').append(lines[i]);
+            return b.toString();
+        }
+        // Use only the server's storage identity. Clients cannot select a different scope.
+        synchronized void record(String scope,String row,Storage fs,Entry file){
+            String key="history:"+scope;
+            put(key,prependLog(get(key),row));
+        }
+        synchronized String webHistory(String scope,boolean clear){
+            String key="history:"+scope;
+            if(clear)put(key,"");
+            return get(key);
+        }
         boolean commitBin(String name,String value){put(name,value);return true;}
         byte[] thumbnail(Storage fs,Entry e)throws IOException{return null;}
     }
@@ -440,12 +455,9 @@ final class ShareServer implements Closeable {
         json(out,200,"{\"key\":"+quote(key)+",\"grant\":"+quote(grant)+"}");
     }
     private void log(String verb,String name){log(verb,name,null);}
-    private synchronized void clearHistory(){state.put("history","");}
     private synchronized void log(String verb,String name,Entry file){
-        String old=state.get("history"),row=new java.text.SimpleDateFormat("MM-dd HH:mm",Locale.US).format(new Date())+"  "+verb+"  "+name.replace('\n',' ').replace('\r',' ');
-        String[] lines=old.split("\n");StringBuilder b=new StringBuilder(row);
-        for(int i=0;i<Math.min(99,lines.length);i++)if(!lines[i].isEmpty())b.append('\n').append(lines[i]);
-        state.saveHistory(b.toString(),fs,file);
+        String row=new java.text.SimpleDateFormat("MM-dd HH:mm",Locale.US).format(new Date())+"  "+verb+"  "+name.replace('\n',' ').replace('\r',' ');
+        state.record(scope,row,fs,file);
     }
     private Entry lookup(String id)throws IOException{
         Entry e=seen.get(id);if(e==null)throw new IOException();return e;
@@ -924,8 +936,8 @@ final class ShareServer implements Closeable {
             }else if(path.equals("/disconnect")){
                 running.remove(current.get());revoke(key);json(out,200,"{}");
             }else if(path.equals("/history")){
-                if("clear".equals(h.get("x-action")))clearHistory();
-                json(out,200,"{\"text\":"+quote(state.get("history"))+"}");
+                String log=state.webHistory(scope,"clear".equals(h.get("x-action")));
+                json(out,200,"{\"text\":"+quote(log)+"}");
             }else if(path.equals("/notes")){
                 if("clear".equals(h.get("x-action")))notes.clear();
                 if(len>65536)throw new IOException();

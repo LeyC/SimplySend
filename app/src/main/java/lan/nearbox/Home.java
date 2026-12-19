@@ -215,11 +215,33 @@ public final class Home extends SheetHost {
     @Override protected void onStop(){super.onStop();autoChecked=false;openSequence++;}
     @Override protected void onPause(){ui.removeCallbacks(ticker);super.onPause();}
     private void choose(){
+        if(Build.VERSION.SDK_INT<=29&&prefs.getString(TREE,"").isEmpty()&&!prefs.getBoolean("pickerGuideSeen",false)){
+            folderGuide();
+            return;
+        }
+        openFolderPicker();
+    }
+    void folderGuide(){
+        Sheet guide=new Sheet(R.string.folder_guide_title,R.drawable.ui_doc);
+        guide.note(getString(R.string.folder_guide_storage));
+        guide.note(getString(R.string.folder_guide_pick));
+        guide.hint(getString(R.string.folder_guide_scope));
+        guide.cancel(R.string.msg_cancel);
+        guide.submit(R.string.folder_guide_continue,false,()->{
+            guide.dismiss();
+            if(active==null&&!starting)openFolderPicker();
+        });
+        guide.show();
+    }
+    private void openFolderPicker(){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|
           Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-        try{startActivityForResult(intent,5);}catch(Exception e){message=getString(R.string.msg_no_system_file_picker_found);render();}
+        try{
+            startActivityForResult(intent,5);
+            if(Build.VERSION.SDK_INT<=29)prefs.edit().putBoolean("pickerGuideSeen",true).apply();
+        }catch(Exception e){message=getString(R.string.msg_no_system_file_picker_found);render();}
     }
     private void authorize(){
         if(Build.VERSION.SDK_INT<30){
@@ -532,6 +554,7 @@ public final class Home extends SheetHost {
         if(raw.trim().isEmpty())sheet.empty(getString(R.string.msg_no_records_yet),getString(R.string.ui_empty_history),R.drawable.ui_clock);
         else{
             sheet.hint(getString(R.string.ui_history_hint));
+            sheet.hint(getString(R.string.log_phone_scope));
             LinearLayout group=null;String date="";
             for(String original:raw.split("\n")){
                 Uri uri=HistoryProvider.link(index.optJSONObject(position++),original);
@@ -559,6 +582,12 @@ public final class Home extends SheetHost {
                 }else file.setTextIsSelectable(true);
                 label(text,line.substring(13,gap)+"   ·   "+line.substring(6,11),13,GREY,4,false);
             }
+            LinearLayout controls=pairRow(sheet.body,12);
+            action(controls,getString(R.string.log_clear_all),card,danger(),v->
+                confirm(R.string.log_clear_all,getString(R.string.log_clear_all_detail),
+                    R.string.msg_cancel,R.string.msg_clear,true,()->{
+                        stats.clearPhoneHistory();sheet.dismiss();history();
+                    }));
         }
         sheet.show();
     }
@@ -643,6 +672,34 @@ public final class Home extends SheetHost {
         track.setMinimumHeight(dp(6));
         if(server!=null&&alias.isEmpty())label(hero,getString(fallback?R.string.prep_failed:R.string.prep_hint),13,pale,10,false);
     }
+    private boolean sharingNotificationHidden(){
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                !=PackageManager.PERMISSION_GRANTED)return true;
+        NotificationManager manager=getSystemService(NotificationManager.class);
+        if(manager==null||!manager.areNotificationsEnabled())return true;
+        NotificationChannel channel=manager.getNotificationChannel(LanService.CHANNEL);
+        return channel!=null&&channel.getImportance()==NotificationManager.IMPORTANCE_NONE;
+    }
+    private void notificationHint(LinearLayout hero,int strong){
+        LinearLayout row=pairRow(hero,12);
+        row.setPadding(dp(12),dp(9),dp(10),dp(9));
+        row.setMinimumHeight(dp(48));
+        glyph(row,R.drawable.ui_warning,23,1,night?0xffffd499:0xffffe0a4,Color.TRANSPARENT);
+        TextView hint=stretch(label(row,getString(R.string.sharing_without_notice),14,strong,0,false),9);
+        hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        glyph(row,R.drawable.ui_next,20,1,strong,Color.TRANSPARENT);
+        row.setContentDescription(getString(R.string.sharing_without_notice)+" "+getString(R.string.open_notifications));
+        row.setFocusable(true);
+        press(row,night?0xff3b4149:0x22ffffff,13,v->{
+            try{
+                startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
+            }catch(Exception unavailable){
+                try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
+                catch(Exception ignored){Toast.makeText(this,R.string.open_notifications,Toast.LENGTH_LONG).show();}
+            }
+        });
+    }
     private void render(){
         ShareServer s=active;
         String saved=prefs.getString(TREE,"");
@@ -683,6 +740,7 @@ public final class Home extends SheetHost {
             if(starting||active!=null)return;
             if(chosen)requestStart();else if(all)authorize();else choose();
         });
+        if(on&&sharingNotificationHidden())notificationHint(hero,strong);
         if(on||starting)preparation(hero,s,alias,pale);
         if(on){
             if(!alias.isEmpty())label(hero,device(prefs)+getString(R.string.msg_open_in_browser),14,pale,13,false);

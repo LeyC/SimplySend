@@ -1,0 +1,12 @@
+<resources>
+    <string name="sharing_without_notice">"Notificaciones desactivadas. El uso compartido sigue en segundo plano. Detenlo aquí. Quitar la app de recientes interrumpe las transferencias."</string>
+    <string name="open_notifications">"Abrir ajustes de notificaciones"</string>
+    <string name="folder_guide_title">"Elige una carpeta para compartir"</string>
+    <string name="folder_guide_storage">"Si no ves el almacenamiento interno, toca ⋮ arriba a la derecha y selecciona «Mostrar almacenamiento interno»."</string>
+    <string name="folder_guide_pick">"Toca ☰ arriba a la izquierda y entra en el almacenamiento del dispositivo o la tarjeta SD. Abre la carpeta y pulsa «Seleccionar»."</string>
+    <string name="folder_guide_scope">"Solo se compartirán esta carpeta y sus subcarpetas."</string>
+    <string name="folder_guide_continue">"Elegir carpeta"</string>
+    <string name="log_phone_scope">"Este dispositivo muestra el historial de todas las carpetas compartidas. La web solo muestra el uso compartido actual."</string>
+    <string name="log_clear_all">"Borrar todo el historial"</string>
+    <string name="log_clear_all_detail">"¿Borrar el historial de todas las carpetas compartidas, incluidas las versiones anteriores? Los archivos se conservarán. No se puede deshacer."</string>
+</resources>

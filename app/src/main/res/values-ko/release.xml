@@ -1,0 +1,12 @@
+<resources>
+    <string name="sharing_without_notice">"알림이 꺼져 있어도 백그라운드 공유는 계속됩니다. 여기에서 공유를 중지하세요. 최근 앱에서 이 앱을 닫으면 전송이 중단됩니다."</string>
+    <string name="open_notifications">"알림 설정 열기"</string>
+    <string name="folder_guide_title">"공유 폴더 선택 방법"</string>
+    <string name="folder_guide_storage">"내부 저장소가 보이지 않으면 오른쪽 위 ⋮ 메뉴에서 ‘내부 저장소 표시’를 선택하세요."</string>
+    <string name="folder_guide_pick">"왼쪽 위 ☰ 메뉴에서 기기 저장소 또는 SD 카드를 열고 원하는 폴더에서 ‘선택’을 누르세요."</string>
+    <string name="folder_guide_scope">"선택한 폴더와 하위 폴더만 공유됩니다."</string>
+    <string name="folder_guide_continue">"폴더 선택"</string>
+    <string name="log_phone_scope">"이 기기에서는 모든 공유 기록을 볼 수 있습니다. 웹에는 현재 공유 범위의 기록만 표시됩니다."</string>
+    <string name="log_clear_all">"기기의 모든 전송 기록 지우기"</string>
+    <string name="log_clear_all_detail">"이전 버전의 기록을 포함한 모든 공유 기록을 지울까요? 파일은 유지됩니다. 이 작업은 되돌릴 수 없습니다."</string>
+</resources>

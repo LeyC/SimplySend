@@ -3,6 +3,8 @@ package lan.nearbox;
 import android.content.*;
 import android.graphics.*;
 import java.io.*;
+import java.util.StringJoiner;
+import org.json.*;
 
 final class PhoneState extends ShareServer.State {
     private final SharedPreferences prefs;
@@ -62,9 +64,43 @@ final class PhoneState extends ShareServer.State {
     }
     @Override String get(String name){return prefs.getString(name,"");}
     @Override boolean commitBin(String name,String value){return prefs.edit().putString(name,value).commit();}
-    @Override void saveHistory(String text,ShareServer.Storage fs,ShareServer.Entry file){
-        String index=HistoryProvider.prepend(get(HistoryProvider.INDEX),text,fs,file);
-        prefs.edit().putString("history",text).putString(HistoryProvider.INDEX,index).apply();
+    // All live and retiring server instances share this single phone log (100 rows).
+    // Keep text, owner and optional open-file grant together in one preferences edit.
+    private static final Object LOG_LOCK=new Object();
+    @Override void record(String scope,String row,ShareServer.Storage fs,ShareServer.Entry file){
+        synchronized(LOG_LOCK){
+            String text=prependLog(get("history"),row);
+            String index=HistoryProvider.prepend(get(HistoryProvider.INDEX),text,scope,fs,file);
+            prefs.edit().putString("history",text).putString(HistoryProvider.INDEX,index).apply();
+        }
+    }
+    @Override String webHistory(String scope,boolean clear){
+        if(scope==null||scope.isEmpty())return "";
+        synchronized(LOG_LOCK){
+            String[] rows=get("history").split("\n");
+            JSONArray index=HistoryProvider.parse(get(HistoryProvider.INDEX));
+            StringJoiner visible=new StringJoiner("\n"),remaining=new StringJoiner("\n");
+            JSONArray kept=new JSONArray();
+            boolean changed=false;
+            for(int i=0;i<rows.length;i++){
+                if(rows[i].isEmpty())continue;
+                JSONObject item=index.optJSONObject(i);
+                // Never infer ownership from a matching file name, timestamp or old folder path.
+                boolean aligned=item!=null&&rows[i].equals(item.optString("row"));
+                if(aligned&&scope.equals(item.optString("scope"))){
+                    if(clear)changed=true;else visible.add(rows[i]);
+                }else if(clear){
+                    remaining.add(rows[i]);
+                    kept.put(aligned?item:JSONObject.NULL);
+                }
+            }
+            if(changed)prefs.edit().putString("history",remaining.toString())
+                .putString(HistoryProvider.INDEX,kept.toString()).apply();
+            return visible.toString();
+        }
+    }
+    void clearPhoneHistory(){
+        synchronized(LOG_LOCK){prefs.edit().remove("history").remove(HistoryProvider.INDEX).apply();}
     }
     @Override void put(String name,String value){
         SharedPreferences.Editor editor=prefs.edit().putString(name,value);

@@ -1,0 +1,12 @@
+<resources>
+    <string name="sharing_without_notice">"Benachrichtigungen aus. Die Freigabe läuft im Hintergrund weiter. Beende sie hier. Wegwischen der App bricht Übertragungen ab."</string>
+    <string name="open_notifications">"Benachrichtigungseinstellungen öffnen"</string>
+    <string name="folder_guide_title">"Ordner zur Freigabe wählen"</string>
+    <string name="folder_guide_storage">"Falls der interne Speicher fehlt, tippe oben rechts auf ⋮ und dann auf „Internen Speicher anzeigen“."</string>
+    <string name="folder_guide_pick">"Öffne oben links ☰ und wähle den Gerätespeicher oder die SD-Karte. Öffne den Ordner und tippe auf „Auswählen“."</string>
+    <string name="folder_guide_scope">"Nur dieser Ordner und seine Unterordner werden freigegeben."</string>
+    <string name="folder_guide_continue">"Ordner wählen"</string>
+    <string name="log_phone_scope">"Hier siehst du alle Freigaben. Die Webseite zeigt nur die aktuelle Freigabe."</string>
+    <string name="log_clear_all">"Gesamten Verlauf löschen"</string>
+    <string name="log_clear_all_detail">"Verlauf aller Freigaben einschließlich früherer Versionen löschen? Die Dateien bleiben erhalten. Dies kann nicht rückgängig gemacht werden."</string>
+</resources>

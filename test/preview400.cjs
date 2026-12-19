@@ -1,14 +1,17 @@
 const fs=require('fs');
 const pages=[
- ['off','未开启','开启共享','深色模式下，开启共享按钮使用柔和的蓝色。开启后，原位显示停止共享按钮。'],
- ['on','双端确认','深色共享界面','共享卡片在夜间使用深蓝灰色，停止按钮为暗红色。图中两个地址均已通过设备中心验证，配对码为示例。'],
- ['language','语言选择','七种语言，独立切换','手机、网页和独立设备中心默认跟随各自系统。点按右上角的语言菜单，可单独切换显示语言。'],
+ ['on','开启共享','用浏览器打开手机文件夹','手机和电脑连上同一可信 Wi-Fi。开启共享后，在浏览器输入手机上的网址和配对码。图中地址和配对码仅作示例。'],
+ ['notice','后台提醒','通知关闭后，回到桌面仍在共享','点提醒可打开系统通知设置。传输完成后回到简传，点「停止共享」。从最近任务划掉简传会中断传输。'],
+ ['guide','首次授权','找不到内部存储？','Android 8 至 10 首次选择目录时会显示这份引导。按提示打开内部存储，再选择希望分享的文件夹。'],
+ ['scope','网页记录','网页仅显示当前共享范围的记录','切换共享目录后，网页不会带出上个目录的记录。清空只影响当前范围内的记录，已传输的文件会保留。'],
+ ['history','手机记录','在手机上管理全部传输记录','手机保留各个共享范围最近的 100 条记录。可点按带箭头的文件打开，也可在确认后清空本机全部记录。'],
  ['files','收藏文件夹','管理收藏文件夹','左侧顶部保留“快捷访问”。在“收藏文件夹”下方点击“管理收藏文件夹”，即可新增、排序或调整入口。'],
+ ['off','未开启','开启共享','深色模式下，开启共享按钮使用柔和的蓝色。开启后，原位显示停止共享按钮。'],
+ ['language','语言选择','七种语言，独立切换','手机、网页和独立设备中心默认跟随各自系统。点按右上角的语言菜单，可单独切换显示语言。'],
  ['tree','目录树','左侧展开目录，右侧浏览文件','点击左上角切换快捷访问和目录树。点箭头展开文件夹，点名称进入，点右侧的加号可在新标签中打开。'],
  ['computer','电脑设备中心','电脑和手机互相确认','把设备中心保存在电脑上，填好常用网址并保持页面可见。开启共享后，它会检测列表中的地址，并将结果回传手机。'],
  ['facts','属性与大小','打开属性，自动统计大小','名称、位置、权限、修改时间与文件大小显示在同一页。下方还可查看各类文件占用、大文件和空目录。'],
  ['apk','安装授权','从传输记录安装 APK','首次点开 APK 时，简传会引导你到系统设置授权。返回后由系统显示安装确认，每次安装都由你决定。'],
- ['history','传输记录','点按记录打开文件','普通文件仍可选择打开方式。点击 APK 后，简传只会把选中的文件交给系统安装程序。'],
  ['pull','下拉刷新','在手机首页下拉后松手','回到首页顶部，下拉至出现“松开刷新”。刷新会重新显示共享状态、设备数和流量数据，保留当前连接与配对码。'],
  ['ready','求助入口','电脑连接不上？','开启共享后，从配对码下面进入排查。若没能启动，也可以从首页的连接诊断进入。'],
  ['proxy','电脑代理','出现空响应或 502','手机无法确定电脑的代理设置。按电脑实际情况选择，也可以选“不确定”。'],
@@ -26,15 +29,15 @@ const pages=[
  ['notes','文本中转','发送文字','按消息可复制文本。'],
  ['stop','停止确认','避免中断传输','正在传输文件时，应用会先提示再停止共享。']
 ];
-const pc={files:'files350',tree:'tree350',facts:'facts350',computer:'center350'};
+const pc={scope:'scopeHistory400',files:'files400',tree:'tree400',facts:'facts400',computer:'center400'};
 const pictures={};
 for(const mode of ['light','dark','en','fr','de','es','ja','ko'])for(const [key] of pages){
- const localPc=['light','dark','en'].includes(mode)?pc:{files:'desktop350',tree:'langTree350',facts:'langFacts350',computer:'langCenter350'};
- pictures[mode+key]=fs.readFileSync(pc[key]?'../tests/'+localPc[key]+'-'+mode+'.png':'ui350-'+mode+'-'+key+'.png','base64');
+ const localPc=['light','dark','en'].includes(mode)?pc:{files:'desktop400',tree:'langTree400',facts:'langFacts400',computer:'langCenter400'};
+ pictures[mode+key]=fs.readFileSync(key==='scope'?'../tests/scopeHistory400-'+(mode==='dark'?'zh-CN':mode)+'.png':pc[key]?'../tests/'+localPc[key]+'-'+mode+'.png':'ui400-'+mode+'-'+key+'.png','base64');
 }
 const brand=fs.readFileSync('../NearBox/app/src/main/assets/celadon.png','base64');
 const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>简传 3.5.0 · 双端界面预览</title><style>
+<title>简传 4.0.0 · 双端界面预览</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f2f6fb;color:#152d48;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
 main{width:min(1150px,92%);margin:auto;display:grid;align-items:center;gap:6%;grid-template-columns:minmax(328px,398px) 1fr;min-height:100vh;padding:30px 0}
 header,.modes,.journey,footer,nav{display:flex;gap:8px;align-items:center}header img{border-radius:13px;width:46px}header strong{font-size:23px;margin:0 4px}header span{color:#2153d7;background:#e3ecff;font-weight:700;font-size:13px;padding:3px 10px;border-radius:10px}
@@ -57,7 +60,7 @@ main.pc{width:min(1540px,93%);gap:4%;grid-template-columns:minmax(330px,365px) 1
 dialog{padding:0;background:#f2f6fb;border:none;border-radius:14px}dialog::backdrop{background:#152d48cc}
 dialog img{display:block;width:min(94vw,1500px);max-height:93vh;object-fit:contain;cursor:zoom-out}
 @media(max-width:830px){main,main.pc{grid-template-columns:1fr;gap:28px;width:min(92%,580px);padding:22px 0 32px}.modes{margin:14px 0}h1{font-size:22px}p{min-height:0;font-size:14px}nav{margin:12px 0 7px;gap:6px}nav button{padding:9px 8px}footer{margin-top:9px}#screen{max-width:94%;max-height:77vh}.pc #screen{max-width:100%}}
-</style></head><body><main><section><header><img src="data:image/png;base64,${brand}" alt=""><strong>简传</strong><span>3.5.0</span></header>
+</style></head><body><main><section><header><img src="data:image/png;base64,${brand}" alt=""><strong>简传</strong><span>4.0.0</span></header>
 <div class="modes"></div><small id="meta"></small><h1></h1><p></p><nav></nav><select aria-label="更多界面"></select><footer><span>离线预览 · 示例数据 · 不会开启共享</span><div class="journey"><button aria-label="上一页">←</button><button aria-label="下一页">→</button></div></footer></section>
 <figure><img id="screen" alt=""></figure></main><dialog><img alt="放大查看电脑界面"></dialog>
 <script>

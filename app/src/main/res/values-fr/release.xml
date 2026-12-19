@@ -1,0 +1,12 @@
+<resources>
+    <string name="sharing_without_notice">"Notifications désactivées. Le partage continue en arrière-plan. Arrêtez-le ici. Retirer l’appli des tâches récentes interrompt les transferts."</string>
+    <string name="open_notifications">"Ouvrir les paramètres de notification"</string>
+    <string name="folder_guide_title">"Choisir le dossier à partager"</string>
+    <string name="folder_guide_storage">"Si le stockage interne est masqué, touchez ⋮ en haut à droite, puis « Afficher la mémoire interne »."</string>
+    <string name="folder_guide_pick">"Touchez ☰ en haut à gauche, puis le stockage de l’appareil ou la carte SD. Ouvrez le dossier et touchez « Sélectionner »."</string>
+    <string name="folder_guide_scope">"Seuls ce dossier et ses sous-dossiers seront partagés."</string>
+    <string name="folder_guide_continue">"Choisir"</string>
+    <string name="log_phone_scope">"Cet appareil affiche l’activité de tous les partages. La page web affiche uniquement le partage actuel."</string>
+    <string name="log_clear_all">"Effacer tout l’historique"</string>
+    <string name="log_clear_all_detail">"Effacer l’historique de tous les partages, y compris celui des anciennes versions ? Les fichiers sont conservés. Action irréversible."</string>
+</resources>

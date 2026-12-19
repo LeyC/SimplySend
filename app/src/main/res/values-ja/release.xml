@@ -1,0 +1,12 @@
+<resources>
+    <string name="sharing_without_notice">"通知はオフです。ホームに戻っても共有は続きます。ここで停止してください。履歴画面からアプリを閉じると転送が中断されます。"</string>
+    <string name="open_notifications">"通知設定を開く"</string>
+    <string name="folder_guide_title">"共有フォルダの選び方"</string>
+    <string name="folder_guide_storage">"内部ストレージが見当たらない場合は、右上の ⋮ から「内部ストレージを表示」を選びます。"</string>
+    <string name="folder_guide_pick">"左上の ☰ から端末ストレージまたは SD カードを開き、目的のフォルダで「選択」をタップします。"</string>
+    <string name="folder_guide_scope">"選んだフォルダとその配下のみ共有します。"</string>
+    <string name="folder_guide_continue">"選択に進む"</string>
+    <string name="log_phone_scope">"端末にはすべての共有範囲の履歴が表示されます。Web では現在の共有範囲のみ表示します。"</string>
+    <string name="log_clear_all">"端末の全転送履歴を消去"</string>
+    <string name="log_clear_all_detail">"旧バージョンの履歴を含むすべての共有履歴を消去しますか？ ファイルは残ります。この操作は取り消せません。"</string>
+</resources>

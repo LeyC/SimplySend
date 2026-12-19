@@ -70,7 +70,7 @@ public final class LanService extends Service implements SharedPreferences.OnSha
     private void refreshTile(){
         try{android.service.quicksettings.TileService.requestListeningState(this,new ComponentName(this,QuickTile.class));}catch(Exception ignored){}
     }
-    private static final String CHANNEL="sharing";
+    static final String CHANNEL="sharing";
     @Override public void onCreate(){
         super.onCreate();
         getSharedPreferences(PREFS,0).registerOnSharedPreferenceChangeListener(this);

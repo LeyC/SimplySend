@@ -28,7 +28,7 @@ function watch(tab){tab.setDefaultTimeout(7000);tab.on('pageerror',e=>errors.pus
   p=await browser.newPage({locale:region,colorScheme:'dark',viewport:{width:1440,height:940}});watch(p);
   const click=q=>p.locator(q).first().click();
   const row=name=>p.locator('#rows .row').filter({hasText:name});
-  const screenshot=n=>p.screenshot({path:n+'350-'+lang+'.png',animations:'disabled'});
+  const screenshot=n=>p.screenshot({path:n+'400-'+lang+'.png',animations:'disabled'});
   const htmlLang=()=>p.getAttribute('html','lang');
   const system=async()=>{
     assert.equal(await p.inputValue('#language'),'system');assert.equal(await htmlLang(),lang);
@@ -72,6 +72,23 @@ function watch(tab){tab.setDefaultTimeout(7000);tab.on('pageerror',e=>errors.pus
    return [res.status,await res.text()];
   },name);
   assert.deepEqual(ok,[200,buffer.toString()]);
+  await p.evaluate(()=>historyPanel());await p.waitForSelector('#panelBody pre');
+  assert((await p.innerText('#panelBody pre')).includes(name));
+  const clear=p.locator('#panelBody button').last();
+  assert((await clear.innerText()).length>0);
+  if(lang!=='zh-CN')assert(!/[清空记录]/.test(await clear.innerText()));
+  await screenshot('scopeHistory');
+  if(lang==='zh-CN'){
+   await p.emulateMedia({colorScheme:'light'});
+   await p.screenshot({path:'scopeHistory400-light.png',animations:'disabled'});
+   await p.emulateMedia({colorScheme:'dark'});
+  }
+  p.once('dialog',d=>d.dismiss());await clear.click();
+  assert((await p.innerText('#panelBody pre')).includes(name));
+  p.once('dialog',d=>d.accept());await clear.click();
+  await p.waitForFunction(n=>!document.querySelector('#panelBody pre')?.innerText.includes(n),name);
+  assert.equal((await p.evaluate(()=>api('/history'))).text,'');
+  await click('#closePanel');
   fs.unlinkSync(path.join(root,'Documents',name));
   assert((await p.evaluate(()=>uiText.history('12-11 14:06  接收  简传.txt'))).endsWith('  简传.txt'));
   await change(lang==='fr'?'ja':'fr');await p.waitForSelector('#tabs .tab');assert.equal(await htmlLang(),lang==='fr'?'ja':'fr');

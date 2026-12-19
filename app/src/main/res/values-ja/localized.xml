@@ -151,7 +151,7 @@
     <string name="msg_only_the_selected_folder_and_its">"選択したフォルダとそのサブフォルダのみを共有します。アクセス可能なストレージ全体も共有できます。"</string>
     <string name="msg_https_is_on_verify_the_certificate">"HTTPS 有効。ペアリング前に証明書の指紋を確認してください。"</string>
     <string name="msg_http_is_unencrypted_use_only_on">"HTTP は暗号化されません。信頼できるネットワークでのみ使用するか、共有設定で HTTPS を有効にしてください。"</string>
-    <string name="msg_simply_send_3_1_for_a">"Simply Send 3.5.0   ·   502 エラーが出る場合は .local をプロキシの対象から外すか、IP アドレスを使ってください。"</string>
+    <string name="msg_simply_send_3_1_for_a">"Simply Send 4.0.0   ·   502 エラーが出る場合は .local をプロキシの対象から外すか、IP アドレスを使ってください。"</string>
     <string name="msg_android_device">"Android 端末"</string>
     <string name="msg_local_file_sharing">"ローカル共有"</string>
     <string name="msg_simply_send_sharing_all_accessible_storage">"Simply Send · アクセス可能な領域をすべて共有中"</string>

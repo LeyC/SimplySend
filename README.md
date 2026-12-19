@@ -1,6 +1,6 @@
 # 简传 Simply Send
 
-3.5.0 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「简传-3.5.0-使用说明.md」。
+4.0.0 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「简传-4.0.0-使用说明.md」。
 
 ## Windows 构建
 
@@ -16,7 +16,7 @@
 
 ## 语言与图标
 
-- 包名、协议中的 nearbox 标记、密钥别名和本地存储键保留旧值以便原地升级。对外分发时将 build/NearBox.apk 复制为 SimplySend-3.5.0.apk。
+- 包名、协议中的 nearbox 标记、密钥别名和本地存储键保留旧值以便原地升级。对外分发时将 build/NearBox.apk 复制为 SimplySend-4.0.0.apk。
 - Android 使用 values、values-zh、values-fr、values-de、values-es、values-ja 和 values-ko 中的字符串资源。Lang.java 在 Android 13 及以上调用系统应用语言功能，在旧版 Android 通过本机偏好切换。语言菜单保留跟随系统、简体中文和英语的原有编号，再依次追加法语、德语、西班牙语、日语和韩语。未匹配时使用英语资源。
 - language.js 管理网页界面语言和服务端提示翻译。language.css 提供宽窄屏样式。浏览器设置与 Android 端互相独立。更新网页后重新生成设备中心。
 - brand/celadon.png 保存青瓷绿原图。可运行 java test/PackIcon.java 生成 Android 512 px 和网页 192 px PNG，launcher.xml 提供图标遮罩安全边距，arrows.xml 用于单色图标。
@@ -64,10 +64,10 @@ javac -cp "../libs/*" -d . ../test/NameTest.java
 java -cp ".;../libs/*" NameTest
 ```
 
-测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java、PanelTest.java、ConnectionCheckTest.java 和 LanguageTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。PhonePreview.java 另需 nativeruntime-dist-compat 1.0.16 用于 Android 控件绘制。测试框架和编译工具均未打包。
+测试在回环地址运行，临时目录和截图存于 test-run。预期含一次错误配对返回的 403。AndroidTest.java、PanelTest.java、ScopeTest.java、ConnectionCheckTest.java 和 LanguageTest.java 用于 JUnit 4.13.2 和 Robolectric 4.14.1，需提供 SDK 35、已编译应用类和指向打包后资源的 com/android/tools/test_config.properties。PhonePreview.java 另需 nativeruntime-dist-compat 1.0.16 用于 Android 控件绘制。测试框架和编译工具均未打包。
 
 
-JDK 17 下运行文件描述符测试时，为测试用 JVM 添加 --add-opens=java.base/java.io=ALL-UNNAMED。PanelTest.java 还需要与 PhonePreview.java 相同的原生绘制依赖。运行 test/startup.cjs 时将 PREVIEW 设为 1，生成 center350 的三种预览。运行 test/v34.cjs 生成 files350、tree350 和 facts350 的预览。运行 test/v35.cjs 生成五种新增语言的网页预览。将这些图片放在 Android 截图目录的同级 tests 目录中，在 Android 截图目录运行 node ../NearBox/test/preview350.cjs 简传-3.5.0-双端界面预览.html 即可导出离线预览。
+JDK 17 下运行文件描述符测试时，为测试用 JVM 添加 --add-opens=java.base/java.io=ALL-UNNAMED。PanelTest.java 还需要与 PhonePreview.java 相同的原生绘制依赖。运行 test/startup.cjs 时将 PREVIEW 设为 1，生成 center400 的三种预览。运行 test/v34.cjs 生成 files400、tree400 和 facts400 的预览。运行 test/v35.cjs 生成七种语言的记录面板及其他网页预览。将这些图片放在 Android 截图目录的同级 tests 目录中，在 Android 截图目录运行 node ../NearBox/test/preview400.cjs 简传-4.0.0-双端界面预览.html 即可导出离线预览。
     
 ## 共享准备和联动
 
@@ -94,3 +94,9 @@ HistoryProvider 显式识别 .apk 和 .APK。Home 仅在本机用户点按传输
 手机深色模式使用低亮度的共享卡片与开启、停止按钮。文件管理器的收藏分组与管理按钮统一命名。Android 资源随包分发，language.js 提供网页和离线设备中心共用的静态词表。界面使用本地化文本，日志按操作动词翻译，保留文件名和用户输入。新语言的部分帮助文案经离线机器翻译辅助，未做全量母语审校。
 
 在 Android 15 的 Robolectric 测试中，PanelTest 对七种语言运行共享页、设置、网络诊断和安装授权场景。v35.cjs 通过本机回环服务器对七个地区执行配对、文件夹属性、上传校验、下载内容比较、语言切换和跨宽度排版测试。测试使用临时文件及示例地址。
+
+## 4.0.0 共享范围与系统提示
+
+- ShareServer 按存储实现和根标识创建 scope。/history 使用服务端的范围读取或清空。PhoneState 在同一把锁下更新 100 条共享历史与 HistoryProvider 的逐条索引。旧版无归属记录和不匹配的索引仅供本机查看。没有可打开文件的操作也带有范围，且没有文件授权。网页清空只作用于当前范围，手机端清空全部需要确认。
+- ScopeTest.java 验证旧记录、重复记录、索引损坏、截断对齐、服务端范围和只读限制。PanelTest.java 还检查清空后文件授权与提示入口。v35.cjs 使用七种语言验证网页清空与取消。
+- Home 在通知不可见时提示从首页停止共享，点按可进入系统设置。Android 8 至 10 首次通过系统选择共享文件夹前会展示一次目录引导。新增的七种语言资源见各 values 目录的 release.xml。

@@ -1,0 +1,12 @@
+<resources>
+    <string name="sharing_without_notice">"Notifications are off. Sharing continues in the background. Stop it here. Swiping the app away interrupts transfers."</string>
+    <string name="open_notifications">"Open notification settings"</string>
+    <string name="folder_guide_title">"Choose a folder to share"</string>
+    <string name="folder_guide_storage">"If internal storage is hidden, tap ⋮ at the top right and choose “Show internal storage”."</string>
+    <string name="folder_guide_pick">"Tap ☰ at the top left, open your device storage or SD card, enter the folder and tap “Select”."</string>
+    <string name="folder_guide_scope">"Only this folder and its subfolders will be shared."</string>
+    <string name="folder_guide_continue">"Choose folder"</string>
+    <string name="log_phone_scope">"This device shows recent activity from all shares. The web page shows only the current share."</string>
+    <string name="log_clear_all">"Clear all transfer history"</string>
+    <string name="log_clear_all_detail">"Remove history for all shares, including older app versions? Files will be kept. This cannot be undone."</string>
+</resources>

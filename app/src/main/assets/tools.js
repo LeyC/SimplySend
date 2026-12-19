@@ -547,8 +547,13 @@ async function trashPanel(report=''){
 
 async function historyPanel(){
  const {text}=await api('/history');
- if(info?.readonly)return panel(uiText('传输记录'),el('pre','',text||uiText('暂无记录')));
- panel(uiText('传输记录'),el('pre','',text||uiText('暂无记录')),button(uiText('清空记录'),async()=>{if(confirm(uiText('清空手机上的操作记录？'))){await api('/history',{'X-Action':'clear'});await historyPanel();}}));
+ const content=[el('p','',uiText('只显示当前共享范围的记录。其他目录和旧版记录请在手机上查看。')),el('pre','',text||uiText('暂无记录'))];
+ if(text&&!info?.readonly)content.push(button(uiText('清空当前共享记录'),async()=>{
+   if(!confirm(uiText('清空当前共享范围的传输记录？手机上对应的记录也会移除。其他范围的记录和文件都会保留。')))return;
+   await api('/history',{'X-Action':'clear'});
+   await historyPanel();
+ }));
+ panel(uiText('传输记录'),...content);
 }
 async function texts(){
  const data=await api('/notes'),area=el('textarea'),list=el('div','binList'),bar=el('div','controls');

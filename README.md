@@ -1,39 +1,77 @@
-# 简传 · SimplySend
+<p align="center"><strong>简体中文</strong> &nbsp;·&nbsp; <a href="docs/README.zh-Hant.md">繁體中文</a> &nbsp;·&nbsp; <a href="docs/README.en.md">English</a> &nbsp;·&nbsp; <a href="docs/README.fr.md">Français</a> &nbsp;·&nbsp; <a href="docs/README.de.md">Deutsch</a> &nbsp;·&nbsp; <a href="docs/README.es.md">Español</a> &nbsp;·&nbsp; <a href="docs/README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="docs/README.ko.md">한국어</a></p>
 
-[下载 Android 安装包](https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0.apk) · [下载电脑预览](https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-preview.html) · [电脑设备中心](https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-device-center.html) · [版本说明与校验值](https://github.com/LeyC/SimplySend/releases/tag/v4.0.0)
+<div align="center">
+  <img src="brand/celadon.png" width="88" alt="SimplySend">
+  <h1>简传 · SimplySend</h1>
+  <p><b>在电脑浏览器里打开手机文件夹，拖入文件就能传。</b></p>
+  <p>
+    <a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.0"><img alt="v4.0.0" src="https://img.shields.io/badge/Release-v4.0.0-265ae5?style=flat-square"></a>
+    <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-32805b?style=flat-square&amp;logo=android&amp;logoColor=white">
+    <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/License-MIT-56647a?style=flat-square"></a>
+  </p>
+  <p><a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0.apk"><b>下载 APK</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-preview.html"><b>交互预览</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-device-center.html"><b>设备中心</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.0"><b>版本与校验值</b></a></p>
+</div>
 
-通过局域网在 Android 和电脑浏览器之间传送文件。可以选择一个文件夹共享，也可以只允许对方查看和下载。电脑端无需安装客户端。
+## ✨ 功能一览
 
-## 第一次传文件
+| 功能 | 用法 |
+| :--- | :--- |
+| **文件夹共享** | 选定共享范围，开启只读模式后仅允许浏览和下载。 |
+| **传输记录** | 在手机上查看最近的传输，点按带箭头的记录打开文件。 |
+| **后台提醒** | 按提示检查后台运行设置，减少锁屏后的传输中断。 |
 
-1. 在可信网络中让两端连上同一局域网。首次试用可选择一个空文件夹。
-2. 手机端开启共享，在电脑浏览器输入手机显示的网址和配对码。
-3. 把文件拖入网页，等传输完成后在手机端停止共享。
+## 📸 界面预览
 
-原名近传，依旧使用原包名。详见[操作说明](简传-4.0.0-使用说明.md)，包括共享范围、设备管理与连接排查。
+<p align="center">
+  <a href="docs/images/overview.png"><img width="31%" src="docs/images/overview.png" alt="文件夹共享"></a>
+  <a href="docs/images/detail.png"><img width="31%" src="docs/images/detail.png" alt="传输记录"></a>
+  <a href="docs/images/tools.png"><img width="31%" src="docs/images/tools.png" alt="后台提醒"></a>
+</p>
+<p align="center"><sub>文件夹共享 · 传输记录 · 后台提醒 &nbsp; / &nbsp; 示例数据 · v4.0.0</sub></p>
 
-## 从源码构建
+## 🚀 快速上手
 
-当前源码 **v4.0.0** · Android 8.0 起 · 包名 `lan.nearbox`
+1. 手机和电脑连接同一可信局域网，选择一个空文件夹并开启共享。
+2. 在电脑浏览器输入手机显示的网址和配对码，拖入文件上传。
+3. 传完后停止共享。HTTP 为明文传输，如需加密请开启 HTTPS 并核对证书指纹。
 
-在 Windows 上安装 PowerShell 7、JDK 17、Android SDK Platform 35 和 Build Tools 35.0.0。设置 `JAVA_HOME` 与 `ANDROID_HOME` 后，在仓库根目录运行下列命令。
+> 电脑无需安装客户端。预览使用模拟数据，不会开启共享。
+
+📖 [使用说明 · 中文](简传-4.0.0-使用说明.md)
+
+## 🛠️ 从源码构建
+
+<details>
+<summary>Windows · PowerShell 7 · JDK 17 · Android SDK 35</summary>
+
+- Android SDK Platform 35 · Build Tools 35.0.0
+- <code>JAVA_HOME</code> → JDK 17 · <code>ANDROID_HOME</code> → Android SDK
+- <code>lan.nearbox</code> · Android 8.0+
 
 ```powershell
 ./build.ps1
 ```
 
-生成的安装包位于 `build/NearBox.apk`。首次构建会在本机生成签名材料。自行构建的安装包通常不能直接覆盖另一签名的正式版，建议在独立测试机验证。不要提交签名密钥或密码。
+APK → `build/NearBox.apk`
 
-如需独立设备中心页面，可在安装 Node.js 后运行 `node device-center.cjs SimplySend.html`。
+首次构建会生成本地签名材料。请勿提交密钥或密码，签名不同的安装包通常无法覆盖正式版。
 
-## 版本与开发资料
+**设备中心 · Node.js**
 
-[版本记录](HISTORY.md) · [原版说明与测试方法](DEVELOPMENT.md) · [归档校验清单](archives.json)
+```sh
+node device-center.cjs SimplySend.html
+```
 
-本仓库依据保存的源码包逐版补录。每个标签对应一份真实源码快照，提交时间为整理时间。历史标签用于查看源码。当前提供 4.0.0 的正式签名安装包和电脑预览。
+</details>
 
-## 许可
+## 📚 版本记录
 
-自有代码采用 [MIT 许可证](LICENSE)，版权归 LeyC 所有。
+[版本记录](HISTORY.md) · [开发文档](DEVELOPMENT.md) · [归档清单](archives.json)
 
-第三方组件遵循各自的许可条款。详见 [NOTICE](app/src/main/assets/NOTICE.txt) 和 [libs](libs/)，包括 JmDNS、SLF4J、Zip4j、Apache Commons、XZ for Java 和 @noble/hashes。
+历史标签由保存的源码快照补录，提交日期为整理日期。
+
+---
+
+自有代码 © LeyC · [MIT](LICENSE)
+
+第三方许可 · [NOTICE](app/src/main/assets/NOTICE.txt) · [libs](libs/)

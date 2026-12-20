@@ -1,52 +1,74 @@
-<p align="center"><a href="../README.md">简体中文</a> &nbsp;·&nbsp; <a href="README.zh-Hant.md">繁體中文</a> &nbsp;·&nbsp; <strong>English</strong> &nbsp;·&nbsp; <a href="README.fr.md">Français</a> &nbsp;·&nbsp; <a href="README.de.md">Deutsch</a> &nbsp;·&nbsp; <a href="README.es.md">Español</a> &nbsp;·&nbsp; <a href="README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="README.ko.md">한국어</a></p>
-
-<div align="center">
-  <img src="../brand/celadon.png" width="88" alt="SimplySend">
-  <h1>SimplySend</h1>
-  <p><b>Open a phone folder in your desktop browser and drop files into it.</b></p>
-  <p>
-    <a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.0"><img alt="v4.0.0" src="https://img.shields.io/badge/Release-v4.0.0-265ae5?style=flat-square"></a>
-    <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-32805b?style=flat-square&amp;logo=android&amp;logoColor=white">
-    <a href="../LICENSE"><img alt="MIT" src="https://img.shields.io/badge/License-MIT-56647a?style=flat-square"></a>
-  </p>
-  <p><a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0.apk"><b>Download APK</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-preview.html"><b>Interactive demo</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-device-center.html"><b>Device Center</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.0"><b>Release & checksums</b></a></p>
-</div>
-
-## ✨ Features
-
-| Feature | How it works |
-| :--- | :--- |
-| **Folder sharing** | Choose what to share. Read-only access lets others browse and download only. |
-| **Transfer history** | Review recent transfers on your phone. Tap an entry with an arrow to open the file. |
-| **Background alerts** | Follow the prompts to check background settings and reduce interruptions when the screen locks. |
-
-## 📸 Screenshots
+<p align="center"><a href="../README.md">简体中文</a> &ensp; <a href="README.zh-Hant.md">繁體中文</a> &ensp; <strong>English</strong> &ensp; <a href="README.fr.md">Français</a> &ensp; <a href="README.de.md">Deutsch</a> &ensp; <a href="README.es.md">Español</a> &ensp; <a href="README.ja.md">日本語</a> &ensp; <a href="README.ko.md">한국어</a></p>
 
 <p align="center">
-  <a href="../docs/images/overview.png"><img width="31%" src="../docs/images/overview.png" alt="Folder sharing"></a>
-  <a href="../docs/images/detail.png"><img width="31%" src="../docs/images/detail.png" alt="Transfer history"></a>
-  <a href="../docs/images/tools.png"><img width="31%" src="../docs/images/tools.png" alt="Background alerts"></a>
+  <picture>
+    <source media="(max-width: 620px)" srcset="readme/en/compact.webp">
+    <img src="readme/en/cover.webp" width="100%" alt="SimplySend · Android">
+  </picture>
 </p>
-<p align="center"><sub>Folder sharing · Transfer history · Background alerts &nbsp; / &nbsp; Sample data · v4.0.0</sub></p>
 
-## 🚀 Get started
+<p align="center"><strong>Send files between Android and a desktop browser on the same local network. No account or desktop app required.</strong></p>
 
-1. Connect both devices to the same trusted LAN. Pick an empty folder and start sharing.
-2. Enter the address and pairing code shown on the phone in your desktop browser. Drag files in to upload.
-3. Stop sharing when done. HTTP sends data in plain text. For encryption, enable HTTPS and verify the certificate fingerprint.
+<p align="center">
+  <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1.apk"><img src="readme/en/download.png" width="145" alt="Download APK · SimplySend 4.0.1"></a>
+  <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-preview.html"><img src="readme/en/demo.png" width="145" alt="Interactive demo · HTML"></a>
+</p>
 
-> No desktop app required. The demo simulates sharing without opening a connection.
+<p align="center"><a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.1">v4.0.1</a> &ensp;·&ensp; Android 8.0+ &ensp;·&ensp; 1.98 MB &ensp;·&ensp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SHA256SUMS.txt">SHA-256</a></p>
 
-📖 [User guide · 中文](../简传-4.0.0-使用说明.md)
+## Share just one folder
 
-## 🛠️ Build from source
+1. Connect both devices to the same trusted network. Select a dedicated folder on Android and start sharing.
+2. Type the full address from your phone into the desktop browser, then enter the current pairing code.
+3. Drop files into the browser to upload or select files to download. When transfers finish, stop sharing on the phone.
+
+<p align="center"><img width="100%" src="readme/en/feature.webp" alt="Phone and desktop · Share just one folder"></p>
+
+## Send a note with those photos
+
+Find a photo in your transfer history, send a caption through Shared text, or check how much data you transferred today.
+
+<p align="center"><img width="100%" src="readme/en/screens.webp" alt="Demo screens · Send a note with those photos"></p>
+
+**More than one device?** [Device Center ↗](https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-device-center.html)
+
+Save Device Center as a local HTML file and add your phones’ addresses. Open it again to check which devices are available.
+
+## Using the app
+
+Download the HTML file and open it in a desktop browser to explore sample data. [User guide · 中文](../简传-4.0.1-使用说明.md)
 
 <details>
-<summary>Windows · PowerShell 7 · JDK 17 · Android SDK 35</summary>
+<summary><b>Language settings</b></summary>
 
-- Android SDK Platform 35 · Build Tools 35.0.0
-- <code>JAVA_HOME</code> → JDK 17 · <code>ANDROID_HOME</code> → Android SDK
-- <code>lan.nearbox</code> · Android 8.0+
+Traditional Chinese brings the total to eight languages. Android, the browser and Device Center each have a language menu at the top right. Finish transfers before switching on the web.
+
+</details>
+
+<details>
+<summary><b>Can I allow downloads only?</b></summary>
+
+Enable read-only mode first. The selected folder includes its subfolders. HTTP traffic is unencrypted. For encryption, enable HTTPS and verify the certificate fingerprint.
+
+</details>
+
+<details>
+<summary><b>What if the short address fails?</b></summary>
+
+Try the numeric address on the phone and use the connection diagnostics. Disconnecting the browser ends that session only. Stop sharing on Android to close access.
+
+</details>
+
+## Build and source
+
+<details>
+<summary><b>Build from source</b></summary>
+
+Windows · PowerShell 7 · JDK 17 · Android SDK Platform 35 · Build Tools 35.0.0
+
+- `JAVA_HOME` → JDK 17
+- `ANDROID_HOME` → Android SDK
+- `lan.nearbox` · Android 8.0+
 
 ```powershell
 ./build.ps1
@@ -59,19 +81,15 @@ The first build generates local signing credentials. Never commit keys or passwo
 **Device Center · Node.js**
 
 ```sh
-node device-center.cjs SimplySend.html
+node device-center.cjs SimplySend-4.0.1-device-center.html
 ```
-
-</details>
-
-## 📚 History
-
-[History](../HISTORY.md) · [Developer notes](../DEVELOPMENT.md) · [Archive manifest](../archives.json)
 
 Historical tags were reconstructed from archived source snapshots. Commit dates reflect the import.
 
+</details>
+
+[Release & checksums](https://github.com/LeyC/SimplySend/releases/tag/v4.0.1) · [History](../HISTORY.md) · [Development and testing](../DEVELOPMENT.md) · [Archive manifest](../archives.json)
+
 ---
 
-Project code © LeyC · [MIT](../LICENSE)
-
-Third-party licenses · [NOTICE](../app/src/main/assets/NOTICE.txt) · [libs](../libs/)
+Project code © [LeyC](https://github.com/LeyC) · [MIT](../LICENSE) · [Third-party licenses](../app/src/main/assets/NOTICE.txt) · [libs](../libs/)

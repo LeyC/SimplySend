@@ -1,52 +1,74 @@
-<p align="center"><a href="../README.md">简体中文</a> &nbsp;·&nbsp; <a href="README.zh-Hant.md">繁體中文</a> &nbsp;·&nbsp; <a href="README.en.md">English</a> &nbsp;·&nbsp; <strong>Français</strong> &nbsp;·&nbsp; <a href="README.de.md">Deutsch</a> &nbsp;·&nbsp; <a href="README.es.md">Español</a> &nbsp;·&nbsp; <a href="README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="README.ko.md">한국어</a></p>
-
-<div align="center">
-  <img src="../brand/celadon.png" width="88" alt="SimplySend">
-  <h1>SimplySend</h1>
-  <p><b>Ouvrez un dossier du téléphone dans le navigateur de votre ordinateur et déposez-y vos fichiers.</b></p>
-  <p>
-    <a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.0"><img alt="v4.0.0" src="https://img.shields.io/badge/Release-v4.0.0-265ae5?style=flat-square"></a>
-    <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-32805b?style=flat-square&amp;logo=android&amp;logoColor=white">
-    <a href="../LICENSE"><img alt="MIT" src="https://img.shields.io/badge/License-MIT-56647a?style=flat-square"></a>
-  </p>
-  <p><a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0.apk"><b>Télécharger l’APK</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-preview.html"><b>Démo interactive</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-device-center.html"><b>Centre des appareils</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.0"><b>Version et sommes de contrôle</b></a></p>
-</div>
-
-## ✨ Fonctionnalités
-
-| Fonction | Utilisation |
-| :--- | :--- |
-| **Partage de dossier** | Choisissez le dossier. La lecture seule permet uniquement de consulter et de télécharger les fichiers. |
-| **Historique des transferts** | Sur le téléphone, touchez une entrée récente avec une flèche pour ouvrir le fichier. |
-| **Alertes en arrière-plan** | Suivez les indications pour limiter les interruptions lorsque l’écran se verrouille. |
-
-## 📸 Aperçu
+<p align="center"><a href="../README.md">简体中文</a> &ensp; <a href="README.zh-Hant.md">繁體中文</a> &ensp; <a href="README.en.md">English</a> &ensp; <strong>Français</strong> &ensp; <a href="README.de.md">Deutsch</a> &ensp; <a href="README.es.md">Español</a> &ensp; <a href="README.ja.md">日本語</a> &ensp; <a href="README.ko.md">한국어</a></p>
 
 <p align="center">
-  <a href="../docs/images/overview.png"><img width="31%" src="../docs/images/overview.png" alt="Partage de dossier"></a>
-  <a href="../docs/images/detail.png"><img width="31%" src="../docs/images/detail.png" alt="Historique des transferts"></a>
-  <a href="../docs/images/tools.png"><img width="31%" src="../docs/images/tools.png" alt="Alertes en arrière-plan"></a>
+  <picture>
+    <source media="(max-width: 620px)" srcset="readme/fr/compact.webp">
+    <img src="readme/fr/cover.webp" width="100%" alt="SimplySend · Android">
+  </picture>
 </p>
-<p align="center"><sub>Partage de dossier · Historique des transferts · Alertes en arrière-plan &nbsp; / &nbsp; Données fictives · v4.0.0</sub></p>
 
-## 🚀 Premiers pas
+<p align="center"><strong>Transférez des fichiers entre Android et un navigateur sur le même réseau local. Aucun compte ni logiciel à installer sur l’ordinateur.</strong></p>
 
-1. Connectez les deux appareils au même réseau local de confiance. Partagez un dossier vide.
-2. Saisissez dans le navigateur l’adresse et le code affichés sur le téléphone. Glissez les fichiers dans la page.
-3. Arrêtez le partage après le transfert. HTTP transmet les données en clair. Pour les chiffrer, activez HTTPS et vérifiez l’empreinte du certificat.
+<p align="center">
+  <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1.apk"><img src="readme/fr/download.png" width="145" alt="Télécharger l’APK · SimplySend 4.0.1"></a>
+  <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-preview.html"><img src="readme/fr/demo.png" width="145" alt="Démo interactive · HTML"></a>
+</p>
 
-> Aucune installation sur l’ordinateur. La démo simule le partage sans l’activer.
+<p align="center"><a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.1">v4.0.1</a> &ensp;·&ensp; Android 8.0+ &ensp;·&ensp; 1.98 MB &ensp;·&ensp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SHA256SUMS.txt">SHA-256</a></p>
 
-📖 [Guide · 中文](../简传-4.0.0-使用说明.md)
+## Partager un seul dossier
 
-## 🛠️ Compiler les sources
+1. Connectez les deux appareils au même réseau local de confiance. Choisissez un dossier dédié sur le téléphone et activez le partage.
+2. Dans le navigateur de l’ordinateur, saisissez l’adresse complète puis le code affichés sur le téléphone.
+3. Déposez les fichiers pour les envoyer ou sélectionnez-les pour les télécharger. Une fois le transfert terminé, désactivez le partage sur Android.
+
+<p align="center"><img width="100%" src="readme/fr/feature.webp" alt="Téléphone et ordinateur · Partager un seul dossier"></p>
+
+## Un mot pour accompagner les photos
+
+Retrouvez une photo dans l’historique, envoyez sa légende via le texte partagé et consultez le volume transféré aujourd’hui.
+
+<p align="center"><img width="100%" src="readme/fr/screens.webp" alt="Aperçu · Un mot pour accompagner les photos"></p>
+
+**Plusieurs appareils ?** [Centre des appareils ↗](https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-device-center.html)
+
+Enregistrez le centre des appareils au format HTML et ajoutez les adresses des téléphones. Rouvrez le fichier pour vérifier les connexions.
+
+## Guide pratique
+
+Téléchargez le fichier HTML et ouvrez-le sur un ordinateur pour explorer les données fictives. [Guide · 中文](../简传-4.0.1-使用说明.md)
 
 <details>
-<summary>Windows · PowerShell 7 · JDK 17 · Android SDK 35</summary>
+<summary><b>Choisir la langue</b></summary>
 
-- Android SDK Platform 35 · Build Tools 35.0.0
-- <code>JAVA_HOME</code> → JDK 17 · <code>ANDROID_HOME</code> → Android SDK
-- <code>lan.nearbox</code> · Android 8.0+
+Le chinois traditionnel porte à huit le nombre de langues disponibles. Le téléphone, le navigateur et le centre des appareils ont chacun un menu en haut à droite. Terminez les transferts avant tout changement.
+
+</details>
+
+<details>
+<summary><b>Peut-on limiter l’accès au téléchargement ?</b></summary>
+
+Activez la lecture seule. Le partage inclut les sous-dossiers. HTTP transmet en clair. Pour chiffrer les données, activez HTTPS et vérifiez l’empreinte du certificat.
+
+</details>
+
+<details>
+<summary><b>L’adresse courte ne fonctionne pas ?</b></summary>
+
+Essayez l’adresse numérique et lancez le diagnostic sur le téléphone. Déconnecter le navigateur ferme seulement la session. Arrêtez le partage sur Android.
+
+</details>
+
+## Compilation et sources
+
+<details>
+<summary><b>Compiler les sources</b></summary>
+
+Windows · PowerShell 7 · JDK 17 · Android SDK Platform 35 · Build Tools 35.0.0
+
+- `JAVA_HOME` → JDK 17
+- `ANDROID_HOME` → Android SDK
+- `lan.nearbox` · Android 8.0+
 
 ```powershell
 ./build.ps1
@@ -59,19 +81,15 @@ La première compilation crée les clés de signature locales. Ne publiez ni cl�
 **Centre des appareils · Node.js**
 
 ```sh
-node device-center.cjs SimplySend.html
+node device-center.cjs SimplySend-4.0.1-device-center.html
 ```
-
-</details>
-
-## 📚 Historique
-
-[Historique](../HISTORY.md) · [Notes de développement](../DEVELOPMENT.md) · [Archives](../archives.json)
 
 Les anciens tags proviennent des sources archivées. Les dates des commits indiquent la date d’importation.
 
+</details>
+
+[Version et sommes de contrôle](https://github.com/LeyC/SimplySend/releases/tag/v4.0.1) · [Historique](../HISTORY.md) · [Développement et tests](../DEVELOPMENT.md) · [Archives](../archives.json)
+
 ---
 
-Code du projet © LeyC · [MIT](../LICENSE)
-
-Licences tierces · [NOTICE](../app/src/main/assets/NOTICE.txt) · [libs](../libs/)
+Code du projet © [LeyC](https://github.com/LeyC) · [MIT](../LICENSE) · [Licences tierces](../app/src/main/assets/NOTICE.txt) · [libs](../libs/)

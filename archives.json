@@ -158,5 +158,15 @@
     "apk": "SimplySend-4.0.0.apk",
     "apkSha256": "4f6fbd4401a6325bba693fccc02b9c9266dd4c019c6a8542d1dab720682ccaf4",
     "count": 130
+  },
+  {
+    "version": "4.0.1",
+    "code": 17,
+    "summary": "手机、配对页、文件管理与设备中心新增繁体中文",
+    "zip": "SimplySend-4.0.1-source.zip",
+    "sha256": "ea17bfb85b61bbb5ed175a68edd7599264d2443a74336ccb1801318abe152175",
+    "apk": "SimplySend-4.0.1.apk",
+    "apkSha256": "5cc154850bdec3391b16a6d0af2af029df5ed2f1a59dbcd3b1db011a757812ee",
+    "count": 141
   }
 ]

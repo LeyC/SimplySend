@@ -1,10 +1,11 @@
 # 简传版本记录
 
-16 个版本按 Android 版本代码排列。标签保存原源码包中各文件的原始字节，另附项目许可证和 Git 忽略规则。未找到原始 Git 提交记录，补录不代表当年的逐次开发提交。主分支另有项目文档和下载说明。
+共 17 个版本，按 Android 版本代码排列。4.0.0 及以前的标签由存档源码补录，提交时间反映整理日期。4.0.1 起提供正式发布提交及单独的构建源码包。
 
 | 标签 | 版本代码 | 本版要点 | 原源码包 |
 | --- | ---: | --- | --- |
 | v4.0.0 | 16 | 按共享范围隔离记录，完善权限提示和旧版系统选目录引导 | `SimplySend-4.0.0-source.zip` |
+| v4.0.1 | 17 | 手机、配对页、文件管理和设备中心新增繁体中文 | [SimplySend-4.0.1-source.zip](https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-source.zip) |
 | v3.5.0 | 15 | 七种界面语言与夜间显示 | `SimplySend-3.5.0-source.zip` |
 | v3.4.1 | 14 | 从手机传输记录安装 APK | `SimplySend-3.4.1-source.zip` |
 | v3.4.0 | 13 | 手机下拉刷新与网页操作调整 | `SimplySend-3.4.0-source.zip` |

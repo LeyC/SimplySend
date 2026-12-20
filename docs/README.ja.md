@@ -1,52 +1,74 @@
-<p align="center"><a href="../README.md">简体中文</a> &nbsp;·&nbsp; <a href="README.zh-Hant.md">繁體中文</a> &nbsp;·&nbsp; <a href="README.en.md">English</a> &nbsp;·&nbsp; <a href="README.fr.md">Français</a> &nbsp;·&nbsp; <a href="README.de.md">Deutsch</a> &nbsp;·&nbsp; <a href="README.es.md">Español</a> &nbsp;·&nbsp; <strong>日本語</strong> &nbsp;·&nbsp; <a href="README.ko.md">한국어</a></p>
-
-<div align="center">
-  <img src="../brand/celadon.png" width="88" alt="SimplySend">
-  <h1>SimplySend</h1>
-  <p><b>パソコンのブラウザでスマートフォンのフォルダを開き、ファイルをドラッグして転送。</b></p>
-  <p>
-    <a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.0"><img alt="v4.0.0" src="https://img.shields.io/badge/Release-v4.0.0-265ae5?style=flat-square"></a>
-    <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-32805b?style=flat-square&amp;logo=android&amp;logoColor=white">
-    <a href="../LICENSE"><img alt="MIT" src="https://img.shields.io/badge/License-MIT-56647a?style=flat-square"></a>
-  </p>
-  <p><a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0.apk"><b>APK をダウンロード</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-preview.html"><b>操作デモ</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.0/SimplySend-4.0.0-device-center.html"><b>デバイスセンター</b></a> &nbsp; · &nbsp; <a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.0"><b>リリースとチェックサム</b></a></p>
-</div>
-
-## ✨ 主な機能
-
-| 機能 | 使い方 |
-| :--- | :--- |
-| **フォルダ共有** | 共有範囲を選べます。読み取り専用では閲覧とダウンロードのみ可能です。 |
-| **転送履歴** | スマートフォンで矢印のある履歴をタップするとファイルが開きます。 |
-| **バックグラウンド動作の案内** | 案内に従って設定を確認し、画面ロック時の転送中断を防ぎます。 |
-
-## 📸 画面イメージ
+<p align="center"><a href="../README.md">简体中文</a> &ensp; <a href="README.zh-Hant.md">繁體中文</a> &ensp; <a href="README.en.md">English</a> &ensp; <a href="README.fr.md">Français</a> &ensp; <a href="README.de.md">Deutsch</a> &ensp; <a href="README.es.md">Español</a> &ensp; <strong>日本語</strong> &ensp; <a href="README.ko.md">한국어</a></p>
 
 <p align="center">
-  <a href="../docs/images/overview.png"><img width="31%" src="../docs/images/overview.png" alt="フォルダ共有"></a>
-  <a href="../docs/images/detail.png"><img width="31%" src="../docs/images/detail.png" alt="転送履歴"></a>
-  <a href="../docs/images/tools.png"><img width="31%" src="../docs/images/tools.png" alt="バックグラウンド動作の案内"></a>
+  <picture>
+    <source media="(max-width: 620px)" srcset="readme/ja/compact.webp">
+    <img src="readme/ja/cover.webp" width="100%" alt="SimplySend · Android">
+  </picture>
 </p>
-<p align="center"><sub>フォルダ共有 · 転送履歴 · バックグラウンド動作の案内 &nbsp; / &nbsp; サンプルデータ · v4.0.0</sub></p>
 
-## 🚀 使い始めるには
+<p align="center"><strong>同じ LAN 内の Android とパソコンのブラウザでファイルを送受信。アカウントもパソコンへのインストールも不要です。</strong></p>
 
-1. 両端末を同じ信頼できる LAN に接続し、空のフォルダを共有します。
-2. スマートフォンに表示された URL とペアリングコードをパソコンのブラウザに入力し、ファイルをドラッグします。
-3. 転送後は共有を停止します。HTTP は平文で送信します。暗号化するには HTTPS を有効にし、証明書のフィンガープリントを確認してください。
+<p align="center">
+  <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1.apk"><img src="readme/ja/download.png" width="145" alt="APK をダウンロード · SimplySend 4.0.1"></a>
+  <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-preview.html"><img src="readme/ja/demo.png" width="145" alt="操作デモ · HTML"></a>
+</p>
 
-> パソコンへのインストールは不要です。デモでは実際の共有は開始されません。
+<p align="center"><a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.1">v4.0.1</a> &ensp;·&ensp; Android 8.0+ &ensp;·&ensp; 1.98 MB &ensp;·&ensp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SHA256SUMS.txt">SHA-256</a></p>
 
-📖 [使い方 · 中文](../简传-4.0.0-使用说明.md)
+## 必要なフォルダだけ共有
 
-## 🛠️ ソースからビルド
+1. 信頼できる同じ LAN に接続し、スマートフォンで専用フォルダを選んで共有を開始します。
+2. スマートフォンに表示された URL とペアリングコードをブラウザに入力します。
+3. ファイルをドラッグしてアップロード、選択してダウンロードできます。転送後はスマートフォンで共有を停止してください。
+
+<p align="center"><img width="100%" src="readme/ja/feature.webp" alt="スマートフォンとパソコン · 必要なフォルダだけ共有"></p>
+
+## 写真にひと言添える
+
+転送履歴から写真を開き、テキスト共有で説明を送れます。その日の通信量も確認できます。
+
+<p align="center"><img width="100%" src="readme/ja/screens.webp" alt="表示例 · 写真にひと言添える"></p>
+
+**複数の端末を使う場合は？** [デバイスセンター ↗](https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-device-center.html)
+
+デバイスセンターを HTML として保存し、各端末の URL を登録します。次回はそのファイルを開いて接続状態を確認できます。
+
+## 使い方
+
+HTML ファイルをダウンロードし、パソコンのブラウザでサンプルをご覧ください。 [使い方 · 中文](../简传-4.0.1-使用说明.md)
 
 <details>
-<summary>Windows · PowerShell 7 · JDK 17 · Android SDK 35</summary>
+<summary><b>言語の変更</b></summary>
 
-- Android SDK Platform 35 · Build Tools 35.0.0
-- <code>JAVA_HOME</code> → JDK 17 · <code>ANDROID_HOME</code> → Android SDK
-- <code>lan.nearbox</code> · Android 8.0+
+繁体字中国語が加わり、8 言語に対応しました。 スマートフォン、ブラウザ、デバイスセンターの右上で個別に選べます。転送が終わってから切り替えてください。
+
+</details>
+
+<details>
+<summary><b>ダウンロードだけ許可するには？</b></summary>
+
+読み取り専用に設定します。サブフォルダも共有されます。HTTP は平文のため、暗号化する場合は HTTPS を有効にし証明書のフィンガープリントを確認してください。
+
+</details>
+
+<details>
+<summary><b>短い URL が開かないときは？</b></summary>
+
+数字の URL と接続診断をお試しください。ブラウザの切断で終了するのはそのセッションだけです。Android 側で共有を停止してください。
+
+</details>
+
+## ビルドとソース
+
+<details>
+<summary><b>ソースからビルド</b></summary>
+
+Windows · PowerShell 7 · JDK 17 · Android SDK Platform 35 · Build Tools 35.0.0
+
+- `JAVA_HOME` → JDK 17
+- `ANDROID_HOME` → Android SDK
+- `lan.nearbox` · Android 8.0+
 
 ```powershell
 ./build.ps1
@@ -59,19 +81,15 @@ APK → `build/NearBox.apk`
 **デバイスセンター · Node.js**
 
 ```sh
-node device-center.cjs SimplySend.html
+node device-center.cjs SimplySend-4.0.1-device-center.html
 ```
-
-</details>
-
-## 📚 変更履歴
-
-[変更履歴](../HISTORY.md) · [開発資料](../DEVELOPMENT.md) · [アーカイブ一覧](../archives.json)
 
 過去のタグは保存済みのソースから復元しています。コミット日は取り込み日です。
 
+</details>
+
+[リリースとチェックサム](https://github.com/LeyC/SimplySend/releases/tag/v4.0.1) · [変更履歴](../HISTORY.md) · [開発とテスト](../DEVELOPMENT.md) · [アーカイブ一覧](../archives.json)
+
 ---
 
-独自コード © LeyC · [MIT](../LICENSE)
-
-サードパーティのライセンス · [NOTICE](../app/src/main/assets/NOTICE.txt) · [libs](../libs/)
+独自コード © [LeyC](https://github.com/LeyC) · [MIT](../LICENSE) · [サードパーティのライセンス](../app/src/main/assets/NOTICE.txt) · [libs](../libs/)

@@ -1,6 +1,12 @@
 # 简传 Simply Send
 
-4.0.0 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「简传-4.0.0-使用说明.md」。
+4.0.1 版原生 Android Java 应用，包名 lan.nearbox。手机托管本地 HTTP 服务和静态网页。libs 中包含 JmDNS、SLF4J API、Zip4j、Commons Compress、Commons IO、Commons Codec、Commons Lang 和 XZ for Java。网页端 hash.js 内置 @noble/hashes 1.8.0 的 SHA-256 实现，可离线使用。许可信息见 app/src/main/assets/NOTICE.txt。操作流程见「简传-4.0.1-使用说明.md」。
+
+## 4.0.1 繁体中文
+
+- 手机、文件网页、配对页与独立设备中心可分别切换繁体中文。保留简体中文和其他旧选项的偏好编号。Android 资源位于 values-b+zh+Hant，网页使用 zh-Hant 和对应的安装清单。
+- 使用 Node.js 和 Playwright 运行 test/locale401.cjs。CHROME 指向浏览器，CENTER 可指定独立设备中心 HTML，SCREENSHOTS 可指定输出目录。测试拦截网络请求，仅使用模拟文件。
+- 运行 node preview.cjs <截图目录> <目标文件.html> 可将预先准备的八种语言示例画面制成离线预览。每种语言需要 on、history、notes、traffic、language 手机图和 pair、tree、computer 电脑图，命名规则见脚本。当前正式版的预览可直接从 Releases 下载，预览素材不是编译 APK 的依赖。
 
 ## Windows 构建
 
@@ -16,8 +22,8 @@
 
 ## 语言与图标
 
-- 包名、协议中的 nearbox 标记、密钥别名和本地存储键保留旧值以便原地升级。对外分发时将 build/NearBox.apk 复制为 SimplySend-4.0.0.apk。
-- Android 使用 values、values-zh、values-fr、values-de、values-es、values-ja 和 values-ko 中的字符串资源。Lang.java 在 Android 13 及以上调用系统应用语言功能，在旧版 Android 通过本机偏好切换。语言菜单保留跟随系统、简体中文和英语的原有编号，再依次追加法语、德语、西班牙语、日语和韩语。未匹配时使用英语资源。
+- 包名、协议中的 nearbox 标记、密钥别名和本地存储键保留旧值以便原地升级。对外分发时将 build/NearBox.apk 复制为 SimplySend-4.0.1.apk。
+- Android 使用 values、values-zh、values-b+zh+Hant、values-fr、values-de、values-es、values-ja 和 values-ko 中的字符串资源。Lang.java 在 Android 13 及以上调用系统应用语言功能，在旧版 Android 通过本机偏好切换。语言菜单保留跟随系统、简体中文和英语的原有编号，再依次追加法语、德语、西班牙语、日语、韩语和繁体中文。未匹配时使用英语资源。
 - language.js 管理网页界面语言和服务端提示翻译。language.css 提供宽窄屏样式。浏览器设置与 Android 端互相独立。更新网页后重新生成设备中心。
 - brand/celadon.png 保存青瓷绿原图。可运行 java test/PackIcon.java 生成 Android 512 px 和网页 192 px PNG，launcher.xml 提供图标遮罩安全边距，arrows.xml 用于单色图标。
 

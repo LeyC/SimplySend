@@ -10,15 +10,18 @@ import java.util.Locale;
 
 final class Lang {
     static final String KEY="uiLanguage";
-    private static final String[] tags={"","zh-CN","en","fr","de","es","ja","ko"};
+    private static final String[] tags={"","zh-CN","en","fr","de","es","ja","ko","zh-Hant"};
     static String[] choices(Context c){
-        return new String[]{c.getString(R.string.msg_system_language),"简体中文","English","Français","Deutsch","Español","日本語","한국어"};
+        return new String[]{c.getString(R.string.msg_system_language),"简体中文","English","Français","Deutsch","Español","日本語","한국어","繁體中文"};
     }
     static int mode(Context c){
         if(Build.VERSION.SDK_INT>=33){
             LocaleList list=c.getSystemService(LocaleManager.class).getApplicationLocales();
             if(list==null||list.isEmpty())return 0;
-            String language=list.get(0).getLanguage();
+            Locale locale=list.get(0);
+            String language=locale.getLanguage();
+            if("zh".equals(language)&&("Hant".equals(locale.getScript())||
+                (locale.getScript().isEmpty()&&java.util.Arrays.asList("TW","HK","MO").contains(locale.getCountry()))))return 8;
             for(int i=1;i<tags.length;i++)if(Locale.forLanguageTag(tags[i]).getLanguage().equals(language))return i;
             return 0;
         }

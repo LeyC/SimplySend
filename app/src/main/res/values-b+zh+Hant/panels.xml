@@ -1,0 +1,21 @@
+<resources>
+    <string name="ui_traffic_today">今日流量</string>
+    <string name="ui_traffic_month">本月流量</string>
+    <string name="ui_rx">接收</string>
+    <string name="ui_tx">發送</string>
+    <string name="ui_daily">每日明細</string>
+    <string name="ui_total">累計流量</string>
+    <string name="ui_empty_history">傳輸和檔案操作完成後，可在這裡查看。</string>
+    <string name="ui_empty_traffic">開始傳輸後，這裡會顯示每日流量。</string>
+    <string name="ui_history_hint">點選帶箭頭的紀錄開啟檔案。點選 APK 可在系統中確認安裝。保留最近 100 條。</string>
+    <string name="ui_no_device">還沒有已配對的電腦</string>
+    <string name="ui_notes">文字中轉</string>
+    <string name="ui_notes_copy">輕觸一條文字即可複製</string>
+    <string name="ui_no_notes">暫時沒有中轉文字</string>
+    <string name="ui_stop_after">閒置自動停止</string>
+    <string name="ui_bin">資源回收筒清理</string>
+    <string name="ui_copy">複製</string>
+    <string name="ui_no_data">暫無流量</string>
+    <string name="ui_enter_text">請輸入要發送的文字</string>
+    <string name="ui_current">已選擇</string>
+</resources>

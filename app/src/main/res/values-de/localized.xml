@@ -151,7 +151,7 @@
     <string name="msg_only_the_selected_folder_and_its">"Nur der gewählte Ordner und seine Unterordner sind freigegeben. Du kannst auch den gesamten zugänglichen Speicher teilen."</string>
     <string name="msg_https_is_on_verify_the_certificate">"HTTPS aktiv. Prüfe vor dem Koppeln den Fingerabdruck des Zertifikats."</string>
     <string name="msg_http_is_unencrypted_use_only_on">"HTTP ist unverschlüsselt. Nutze ein vertrauenswürdiges Netz oder aktiviere HTTPS in den Freigabeeinstellungen."</string>
-    <string name="msg_simply_send_3_1_for_a">"Simply Send 4.0.0   ·   Bei Fehler 502 den Proxy für .local umgehen oder die IP-Adresse verwenden."</string>
+    <string name="msg_simply_send_3_1_for_a">"Simply Send 4.0.1   ·   Bei Fehler 502 den Proxy für .local umgehen oder die IP-Adresse verwenden."</string>
     <string name="msg_android_device">"Android-Gerät"</string>
     <string name="msg_local_file_sharing">"Lokale Freigabe"</string>
     <string name="msg_simply_send_sharing_all_accessible_storage">"Simply Send · Gesamter zugänglicher Speicher freigegeben"</string>

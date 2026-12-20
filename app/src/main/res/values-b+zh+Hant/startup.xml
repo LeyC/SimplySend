@@ -1,0 +1,23 @@
+<resources>
+    <string name="prep_title">智慧共用準備</string>
+    <string name="prep_wifi">正在檢查 Wi-Fi</string>
+    <string name="prep_storage">正在讀取共用目錄</string>
+    <string name="prep_server">正在啟動檔案服務</string>
+    <string name="prep_home">正在驗證共用首頁</string>
+    <string name="prep_probing">正在檢查短網址是否重名</string>
+    <string name="prep_announce">正在發佈短網址</string>
+    <string name="prep_done">共用已就緒</string>
+    <string name="prep_timeout">數字位址已就緒</string>
+    <string name="prep_hint">短網址準備中，可先用下方數字位址。</string>
+    <string name="prep_failed">短網址暫不可用，請使用下方數字位址。</string>
+    <string name="prep_check_failed">共用首頁自檢未通過。請檢查 Wi-Fi 和共用目錄後重試。</string>
+    <string name="prep_center">裝置中心聯動</string>
+    <string name="prep_wait">可在電腦裝置中心偵測連線</string>
+    <string name="prep_ip">裝置中心已驗證數字位址</string>
+    <string name="prep_short">裝置中心已驗證短網址</string>
+    <string name="prep_both">裝置中心已驗證兩個位址</string>
+    <string name="prep_explain">進度列完成代表手機已準備好。電腦開啟新版裝置中心並新增本機網址後，將自動偵測連線。偵測結果保留 45 秒，無需配對，無法存取檔案。</string>
+    <string name="prep_unverified">尚無近期驗證</string>
+    <string name="prep_check_name">正在準備</string>
+    <string name="prep_manual">短網址暫不可用</string>
+</resources>

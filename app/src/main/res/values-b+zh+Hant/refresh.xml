@@ -1,0 +1,7 @@
+<resources>
+
+    <string name="pull_action">重新整理首頁</string>
+    <string name="pull_start">↓  下拉重新整理</string>
+    <string name="pull_release">↑  鬆開重新整理</string>
+    <string name="pull_done">✓  已重新整理</string>
+</resources>

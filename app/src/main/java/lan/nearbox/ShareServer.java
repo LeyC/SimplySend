@@ -181,6 +181,12 @@ final class ShareServer implements Closeable {
                 result.put("/manifest-"+lang+".webmanifest",bytes(template.replace("\"lang\": \"en\"","\"lang\": \""+lang+"\"")));
             }
         }
+        byte[] chinese=result.get("/manifest.webmanifest");
+        if(chinese!=null){
+            String traditional=new String(chinese,StandardCharsets.UTF_8).replace("简传","簡傳")
+                    .replace("\"lang\": \"zh\"","\"lang\": \"zh-Hant\"");
+            result.put("/manifest-zh-Hant.webmanifest",bytes(traditional));
+        }
         result.put("/",bytes(page));
         return result;
     }

@@ -151,7 +151,7 @@
     <string name="msg_only_the_selected_folder_and_its">"Solo se comparten la carpeta elegida y sus subcarpetas. También puedes compartir todo el almacenamiento accesible."</string>
     <string name="msg_https_is_on_verify_the_certificate">"HTTPS activo. Comprueba la huella del certificado antes de vincular."</string>
     <string name="msg_http_is_unencrypted_use_only_on">"HTTP no está cifrado. Usa una red de confianza o activa HTTPS en los ajustes de uso compartido."</string>
-    <string name="msg_simply_send_3_1_for_a">"Simply Send 4.0.0   ·   Si aparece el error 502, excluye .local del proxy o usa la dirección IP."</string>
+    <string name="msg_simply_send_3_1_for_a">"Simply Send 4.0.1   ·   Si aparece el error 502, excluye .local del proxy o usa la dirección IP."</string>
     <string name="msg_android_device">"Dispositivo Android"</string>
     <string name="msg_local_file_sharing">"Uso compartido local"</string>
     <string name="msg_simply_send_sharing_all_accessible_storage">"Simply Send · Todo el almacenamiento accesible compartido"</string>

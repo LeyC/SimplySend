@@ -1,0 +1,12 @@
+<resources>
+    <string name="sharing_without_notice">"通知已關閉，回到桌面後仍在共用。請在這裡點「停止共用」。從最近任務劃掉簡傳會中斷傳輸。"</string>
+    <string name="open_notifications">"開啟通知設定"</string>
+    <string name="folder_guide_title">"如何選擇共用資料夾"</string>
+    <string name="folder_guide_storage">"找不到內部儲存？點右上角 ⋮，選擇「顯示內部儲存」。如果已經顯示，直接進行下一步。"</string>
+    <string name="folder_guide_pick">"點左上角 ☰，進入手機儲存或 SD 卡。開啟要分享的資料夾，再點「選擇」。"</string>
+    <string name="folder_guide_scope">"只會共用你選中的資料夾及其子資料夾。"</string>
+    <string name="folder_guide_continue">"去選擇"</string>
+    <string name="log_phone_scope">"本機顯示所有共用範圍的最近紀錄。網頁僅顯示目前共用範圍的紀錄。"</string>
+    <string name="log_clear_all">"清空本機全部傳輸紀錄"</string>
+    <string name="log_clear_all_detail">"將清空所有共用範圍的紀錄，包括舊版本留下的紀錄。檔案本身會保留，此操作無法復原。"</string>
+</resources>

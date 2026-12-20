@@ -7,28 +7,28 @@
   </picture>
 </p>
 
-<p align="center"><strong>手機、電腦連上同一個區域網路，免註冊，電腦免安裝。</strong></p>
+<p align="center"><strong>區域網路互傳，免註冊，電腦免安裝。</strong></p>
 
 <p align="center">
   <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1.apk"><img src="readme/zh-Hant/download.png" width="145" alt="下載 APK · SimplySend 4.0.1"></a>
   <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-preview.html"><img src="readme/zh-Hant/demo.png" width="145" alt="互動預覽 · HTML"></a>
 </p>
 
-<p align="center"><a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.1">v4.0.1</a> &ensp;·&ensp; Android 8.0+ &ensp;·&ensp; 1.98 MB &ensp;·&ensp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SHA256SUMS.txt">SHA-256</a></p>
+<p align="center"><sub><a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.1">v4.0.1</a> · Android 8.0+ · 1.98 MB · <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SHA256SUMS.txt">SHA‑256</a></sub></p>
 
-## 從手機到電腦，只共用選取的資料夾
+## 選個資料夾，開始互傳
 
 1. 將兩部裝置連上同一個可信任的區域網路。在手機選擇專用資料夾，點選「開啟共用」。
 2. 在電腦瀏覽器輸入手機顯示的完整網址與本次配對碼。
 3. 拖入檔案即可上傳，選取檔案即可下載。傳輸完成後，在手機點選「停止共用」。
 
-<p align="center"><img width="100%" src="readme/zh-Hant/feature.webp" alt="手機與電腦 · 從手機到電腦，只共用選取的資料夾"></p>
+<p align="center"><img width="100%" src="readme/zh-Hant/feature.webp" alt="手機與電腦 · 選個資料夾，開始互傳"></p>
 
-## 傳完一批相片，再帶上一段文字
+## 傳相片，也能附上文字
 
 用「傳輸紀錄」找到剛收到的相片，用「文字中轉」把文字傳到另一部裝置。想看今天傳了多少資料，可以開啟「流量統計」。
 
-<p align="center"><img width="100%" src="readme/zh-Hant/screens.webp" alt="範例畫面 · 傳完一批相片，再帶上一段文字"></p>
+<p align="center"><img width="100%" src="readme/zh-Hant/screens.webp" alt="範例畫面 · 傳相片，也能附上文字"></p>
 
 **經常使用多部裝置？** [裝置中心 ↗](https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-device-center.html)
 
@@ -36,7 +36,7 @@
 
 ## 使用說明
 
-下載 HTML 後在電腦瀏覽器開啟，頁面使用範例資料。 [使用說明 · 中文](../简传-4.0.1-使用说明.md)
+下載預覽檔案，用電腦瀏覽器開啟即可。 [使用說明 · 中文](../简传-4.0.1-使用说明.md)
 
 <details>
 <summary><b>切換語言</b></summary>
@@ -88,7 +88,7 @@ node device-center.cjs SimplySend-4.0.1-device-center.html
 
 </details>
 
-[版本與校驗碼](https://github.com/LeyC/SimplySend/releases/tag/v4.0.1) · [版本記錄](../HISTORY.md) · [開發與測試](../DEVELOPMENT.md) · [封存清單](../archives.json)
+[發行說明](https://github.com/LeyC/SimplySend/releases/tag/v4.0.1) · [版本記錄](../HISTORY.md) · [開發文件](../DEVELOPMENT.md) · [封存](../archives.json)
 
 ---
 

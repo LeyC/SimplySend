@@ -7,28 +7,28 @@
   </picture>
 </p>
 
-<p align="center"><strong>手机、电脑连上同一局域网，免注册，电脑免安装。</strong></p>
+<p align="center"><strong>局域网互传，免注册，电脑免安装。</strong></p>
 
 <p align="center">
   <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1.apk"><img src="docs/readme/zh/download.png" width="145" alt="下载 APK · SimplySend 4.0.1"></a>
   <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-preview.html"><img src="docs/readme/zh/demo.png" width="145" alt="交互预览 · HTML"></a>
 </p>
 
-<p align="center"><a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.1">v4.0.1</a> &ensp;·&ensp; Android 8.0+ &ensp;·&ensp; 1.98 MB &ensp;·&ensp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SHA256SUMS.txt">SHA-256</a></p>
+<p align="center"><sub><a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.1">v4.0.1</a> · Android 8.0+ · 1.98 MB · <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SHA256SUMS.txt">SHA‑256</a></sub></p>
 
-## 从手机到电脑，只共享选中的文件夹
+## 选个文件夹，开始互传
 
 1. 在同一可信局域网连接两台设备。手机选择一个专用文件夹，点「开启共享」。
 2. 在电脑浏览器输入手机显示的完整网址和本次配对码。
 3. 拖入文件即可上传，选中文件可下载。等传输完成后，在手机点「停止共享」。
 
-<p align="center"><img width="100%" src="docs/readme/zh/feature.webp" alt="手机与电脑 · 从手机到电脑，只共享选中的文件夹"></p>
+<p align="center"><img width="100%" src="docs/readme/zh/feature.webp" alt="手机与电脑 · 选个文件夹，开始互传"></p>
 
-## 传完一批照片，再捎上一段文字
+## 传照片，也能捎上文字
 
 用「传输记录」找到刚收到的照片，用「文本中转」把一段文字送到另一台设备。要看今天传了多少，可以打开「流量统计」。
 
-<p align="center"><img width="100%" src="docs/readme/zh/screens.webp" alt="示例界面 · 传完一批照片，再捎上一段文字"></p>
+<p align="center"><img width="100%" src="docs/readme/zh/screens.webp" alt="示例界面 · 传照片，也能捎上文字"></p>
 
 **常用多台设备？** [设备中心 ↗](https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-device-center.html)
 
@@ -36,7 +36,7 @@
 
 ## 使用说明
 
-下载 HTML 后在电脑浏览器打开，页面使用示例数据。 [使用说明 · 中文](简传-4.0.1-使用说明.md)
+下载预览文件，用电脑浏览器打开即可。 [使用说明 · 中文](简传-4.0.1-使用说明.md)
 
 <details>
 <summary><b>切换语言</b></summary>
@@ -88,7 +88,7 @@ node device-center.cjs SimplySend-4.0.1-device-center.html
 
 </details>
 
-[版本与校验值](https://github.com/LeyC/SimplySend/releases/tag/v4.0.1) · [版本记录](HISTORY.md) · [开发与测试](DEVELOPMENT.md) · [归档清单](archives.json)
+[发布说明](https://github.com/LeyC/SimplySend/releases/tag/v4.0.1) · [版本记录](HISTORY.md) · [开发文档](DEVELOPMENT.md) · [归档](archives.json)
 
 ---
 

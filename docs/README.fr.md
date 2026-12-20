@@ -14,7 +14,7 @@
   <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SimplySend-4.0.1-preview.html"><img src="readme/fr/demo.png" width="145" alt="Démo interactive · HTML"></a>
 </p>
 
-<p align="center"><a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.1">v4.0.1</a> &ensp;·&ensp; Android 8.0+ &ensp;·&ensp; 1.98 MB &ensp;·&ensp; <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SHA256SUMS.txt">SHA-256</a></p>
+<p align="center"><sub><a href="https://github.com/LeyC/SimplySend/releases/tag/v4.0.1">v4.0.1</a> · Android 8.0+ · 1.98 MB · <a href="https://github.com/LeyC/SimplySend/releases/download/v4.0.1/SHA256SUMS.txt">SHA‑256</a></sub></p>
 
 ## Partager un seul dossier
 
